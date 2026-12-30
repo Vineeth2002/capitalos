@@ -254,3 +254,70 @@ def test_list_verification_receipts_filters(db_session):
         assert empty_res.json() == []
     finally:
         app.dependency_overrides.clear()
+
+
+def test_dividend_evidence_and_case_summary(db_session):
+    lst = resolve_or_create_listing(
+        db_session, isin="INE242A01010", exchange="NSE", symbol="IOC"
+    )
+    db_session.add(
+        CorporateAction(
+            security_id=lst.security_id,
+            exchange="NSE",
+            source_symbol="IOC",
+            action_type="dividend",
+            ex_date=date(2026, 12, 30),
+            cash_amount=Decimal("3"),
+            currency="INR",
+            purpose_raw="Interim Dividend - Rs 3 Per Share",
+        )
+    )
+    db_session.commit()
+
+    def _override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+
+        div_res = client.post(
+            "/verify/dividend",
+            json={
+                "case_title": "Summary Case",
+                "statement": "IOC paid Rs 3 interim dividend",
+                "symbol": "IOC",
+                "exchange": "NSE",
+                "ex_date": "2026-12-30",
+                "claimed_amount": "3",
+            },
+        )
+        assert div_res.status_code == 200
+        div_body = div_res.json()
+        assert len(div_body["evidence_ids"]) >= 1
+        case_id = div_body["case_id"]
+
+        lag_res = client.post(
+            "/verify/education-lag",
+            json={
+                "case_title": "Summary Case",
+                "statement": "Recent educational chart",
+                "reference_date": "2026-12-20",
+                "as_of_now": datetime(2026, 12, 30, 12, 0, 0).isoformat(),
+            },
+        )
+        assert lag_res.status_code == 200
+
+        summary_res = client.get(f"/verify/cases/{case_id}/summary")
+        assert summary_res.status_code == 200
+        summary = summary_res.json()
+        assert summary["case_id"] == case_id
+        assert summary["total_receipts"] == 2
+        assert summary["verdict_counts"]["supported"] == 1
+        assert summary["verdict_counts"]["compliance_flag"] == 1
+        assert summary["compliance_flag_count"] == 1
+
+        missing = client.get("/verify/cases/999999/summary")
+        assert missing.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
