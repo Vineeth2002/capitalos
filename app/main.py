@@ -20,6 +20,7 @@ from app.api import (
     events,
     fact_classifications,
     claim_evidence,
+    verify,
 )
 
 app = FastAPI(title=settings.APP_NAME)
@@ -41,6 +42,7 @@ app.include_router(financial_facts.router)
 app.include_router(events.router)
 app.include_router(fact_classifications.router)
 app.include_router(claim_evidence.router)
+app.include_router(verify.router)
 
 
 @app.get("/", response_class=HTMLResponse)
