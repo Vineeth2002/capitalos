@@ -7,6 +7,7 @@ from app.core.time_utils import utc_now
 from app.models.challenge_output import ChallengeOutput, ChallengeOutputClaim
 from app.models.claim import Claim
 from app.models.claim_evidence import ClaimEvidence
+from app.models.event import Event
 from app.models.corporate_action import CorporateAction
 from app.models.financial_fact import FinancialFact
 from app.models.listing import Listing
@@ -84,6 +85,84 @@ def _attach_fact_evidence(
     db.flush()
     return ev.id
 
+
+def _attach_event_evidence(
+    db, claim_id: int, event_id: int, relationship_type: str, note: str
+) -> Optional[int]:
+    existing = (
+        db.query(ClaimEvidence)
+        .filter(ClaimEvidence.claim_id == claim_id, ClaimEvidence.event_id == event_id)
+        .first()
+    )
+    if existing:
+        return existing.id
+    ev = ClaimEvidence(
+        claim_id=claim_id,
+        financial_fact_id=None,
+        event_id=event_id,
+        relationship_type=relationship_type,
+        note=note,
+    )
+    db.add(ev)
+    db.flush()
+    return ev.id
+
+
+def _ensure_dividend_event(
+    db, security_id: int, symbol: str, ex_date: date, action: CorporateAction
+) -> Optional[int]:
+    cols = Event.__table__.columns
+    label = f"Dividend {symbol} ex-date {ex_date.isoformat()} ({action.id})"
+    event_dt = datetime.combine(ex_date, time.min)
+
+    query = db.query(Event)
+    if "event_type" in cols:
+        query = query.filter(Event.event_type == "corporate_action_dividend")
+    if "source_record_id" in cols and action.source_record_id is not None:
+        query = query.filter(Event.source_record_id == action.source_record_id)
+    elif "title" in cols:
+        query = query.filter(Event.title == label)
+    elif "summary" in cols:
+        query = query.filter(Event.summary == label)
+    else:
+        query = query.filter(Event.occurred_at == event_dt) if "occurred_at" in cols else query
+
+    existing = query.first()
+    if existing is not None:
+        return existing.id
+
+    kwargs = {}
+    if "event_type" in cols:
+        kwargs["event_type"] = "corporate_action_dividend"
+    if "title" in cols:
+        kwargs["title"] = label
+    if "summary" in cols:
+        kwargs["summary"] = action.purpose_raw or label
+    if "description" in cols:
+        kwargs["description"] = action.purpose_raw or label
+    if "entity_id" in cols:
+        from app.models.listing import Listing
+        listing = db.query(Listing).filter(Listing.security_id == security_id).first()
+        if listing is not None:
+            sec = getattr(listing, "security", None)
+            issuer_id = getattr(sec, "issuer_entity_id", None)
+            if issuer_id is not None:
+                kwargs["entity_id"] = issuer_id
+    if "security_id" in cols:
+        kwargs["security_id"] = security_id
+    if "occurred_at" in cols:
+        kwargs["occurred_at"] = event_dt
+    if "event_date" in cols:
+        kwargs["event_date"] = ex_date
+    if "published_at" in cols:
+        kwargs["published_at"] = getattr(action, "created_at", None) or utc_now()
+    if "source_record_id" in cols and action.source_record_id is not None:
+        kwargs["source_record_id"] = action.source_record_id
+
+    ev = Event(**kwargs)
+    db.add(ev)
+    db.flush()
+    return ev.id
 
 def _record_challenge(
     db,
@@ -242,11 +321,22 @@ def verify_dividend_claim(
         return _record_challenge(db, claim.research_case_id, claim.id, "unverifiable:corporate_action", text, [])
 
     matched = [a for a in actions if abs(Decimal(a.cash_amount) - claimed_amount) <= tolerance]
+    ev_ids: list[int] = []
+    for act in actions:
+        ev_id = _ensure_dividend_event(db, security_id, symbol, ex_date, act)
+        if ev_id is not None:
+            rel = "supports" if any(m.id == act.id for m in matched) else "contradicts"
+            attached = _attach_event_evidence(
+                db, claim.id, ev_id, rel, f"Active dividend filing {act.id} on {ex_date}"
+            )
+            if attached is not None and attached not in ev_ids:
+                ev_ids.append(attached)
+
     if matched:
         amounts = ", ".join(str(Decimal(a.cash_amount).normalize()) for a in matched)
         text = f"Supported: {symbol} dividend on {ex_date} matches active filing ({amounts} INR)."
-        return _record_challenge(db, claim.research_case_id, claim.id, "supported:dividend", text, [])
+        return _record_challenge(db, claim.research_case_id, claim.id, "supported:dividend", text, ev_ids)
 
     amounts = ", ".join(str(Decimal(a.cash_amount).normalize()) for a in actions)
     text = f"Contradicted: {symbol} dividend on {ex_date} is {amounts} INR (claimed {claimed_amount})."
-    return _record_challenge(db, claim.research_case_id, claim.id, "contradicted:dividend", text, [])
+    return _record_challenge(db, claim.research_case_id, claim.id, "contradicted:dividend", text, ev_ids)

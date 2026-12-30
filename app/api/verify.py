@@ -68,6 +68,14 @@ class VerificationReceiptResponse(BaseModel):
     summary: str
 
 
+class CaseVerificationSummaryResponse(BaseModel):
+    case_id: int
+    total_receipts: int
+    verdict_counts: dict[str, int]
+    category_counts: dict[str, int]
+    compliance_flag_count: int
+
+
 class VerificationReceiptDetailResponse(BaseModel):
     challenge_output_id: int
     case_id: int
@@ -310,4 +318,34 @@ def get_verification_receipt(challenge_output_id: int, db: Session = Depends(get
         verdict=verdict,
         category=challenge.category,
         summary=challenge.text,
+    )
+
+
+@router.get("/cases/{case_id}/summary", response_model=CaseVerificationSummaryResponse)
+def get_case_verification_summary(case_id: int, db: Session = Depends(get_db)):
+    case = db.get(ResearchCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Research case not found")
+
+    challenges = (
+        db.query(ChallengeOutput)
+        .filter(ChallengeOutput.research_case_id == case_id)
+        .order_by(ChallengeOutput.id.asc())
+        .all()
+    )
+
+    verdict_counts: dict[str, int] = {}
+    category_counts: dict[str, int] = {}
+    for ch in challenges:
+        cat = ch.category or "unknown"
+        verdict = cat.split(":", 1)[0]
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+        verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
+
+    return CaseVerificationSummaryResponse(
+        case_id=case_id,
+        total_receipts=len(challenges),
+        verdict_counts=verdict_counts,
+        category_counts=category_counts,
+        compliance_flag_count=verdict_counts.get("compliance_flag", 0),
     )
