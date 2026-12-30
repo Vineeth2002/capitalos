@@ -74,6 +74,7 @@ class VerificationReceiptResponse(BaseModel):
     challenge_output_id: int
     evidence_ids: list[int]
     summary: str
+    created_at: Optional[datetime] = None
 
 
 class CaseVerificationSummaryResponse(BaseModel):
@@ -92,6 +93,7 @@ class VerificationReceiptDetailResponse(BaseModel):
     verdict: str
     category: str
     summary: str
+    created_at: Optional[datetime] = None
 
 
 def _get_or_create_case(db: Session, title: str) -> ResearchCase:
@@ -147,6 +149,7 @@ def verify_price(payload: PriceVerifyRequest, db: Session = Depends(get_db)):
         challenge_output_id=res.challenge_output_id,
         evidence_ids=list(res.evidence_ids),
         summary=res.summary,
+        created_at=res.created_at,
     )
 
 
@@ -177,6 +180,7 @@ def verify_dividend(payload: DividendVerifyRequest, db: Session = Depends(get_db
         challenge_output_id=res.challenge_output_id,
         evidence_ids=list(res.evidence_ids),
         summary=res.summary,
+        created_at=res.created_at,
     )
 
 
@@ -205,6 +209,7 @@ def verify_lag(payload: EducationLagVerifyRequest, db: Session = Depends(get_db)
         challenge_output_id=res.challenge_output_id,
         evidence_ids=list(res.evidence_ids),
         summary=res.summary,
+        created_at=res.created_at,
     )
 
 
@@ -284,6 +289,7 @@ def list_verification_receipts(
                 verdict=receipt_verdict,
                 category=ch.category,
                 summary=ch.text,
+                created_at=ch.created_at,
             )
         )
     return receipts
@@ -326,6 +332,7 @@ def get_verification_receipt(challenge_output_id: int, db: Session = Depends(get
         verdict=verdict,
         category=challenge.category,
         summary=challenge.text,
+        created_at=challenge.created_at,
     )
 
 
@@ -434,6 +441,7 @@ def export_case_verification_bundle(
                 "verdict": verdict,
                 "category": cat,
                 "summary": ch.text,
+                "created_at": ch.created_at.isoformat() if ch.created_at else None,
             }
         )
 
@@ -449,6 +457,7 @@ def export_case_verification_bundle(
                 "verdict",
                 "category",
                 "summary",
+                "created_at",
             ],
         )
         writer.writeheader()
@@ -462,6 +471,7 @@ def export_case_verification_bundle(
                     "verdict": r["verdict"],
                     "category": r["category"],
                     "summary": r["summary"],
+                    "created_at": r["created_at"] or "",
                 }
             )
         return StreamingResponse(

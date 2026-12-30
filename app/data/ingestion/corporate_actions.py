@@ -175,6 +175,7 @@ def ingest_prepared_corporate_actions(
                         cash_amount=pa.cash_amount,
                         currency=pa.currency,
                         purpose_raw=pa.purpose_raw,
+                        published_at=item.get("published_at") or utc_now(),
                         source_id=source_id,
                         source_record_id=src_rec.id,
                         supersedes_id=supersedes_id,

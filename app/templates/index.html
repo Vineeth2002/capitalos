@@ -391,7 +391,22 @@
     const fmtDate = (daysAgo) => {
       const d = new Date();
       d.setDate(d.getDate() - daysAgo);
-      return d.toISOString().slice(0, 10);
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    };
+    const fmtTimestampIST = (iso) => {
+      if (!iso) return '';
+      const raw = String(iso).includes('T') ? String(iso) : String(iso).replace(' ', 'T');
+      const d = new Date(raw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19) + ' UTC';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
     };
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const badgeClass = (v) => ['supported','misleading_unadjusted','compliance_flag','contradicted'].includes(v) ? 'v-' + v : 'v-default';
@@ -410,8 +425,18 @@
       });
     });
 
-    async function postVerify(url, payload) {
+    let lastSubmissionKey = '';
+    async function postVerify(url, payload, btn) {
       const box = document.getElementById('submit-result');
+      const keyObj = Object.assign({}, payload);
+      delete keyObj.as_of_now;
+      const key = url + '::' + JSON.stringify(keyObj);
+      if (key === lastSubmissionKey) {
+        box.className = 'result-box';
+        box.textContent = 'Already verified this exact claim. Change a field to run a new check.';
+        return;
+      }
+      if (btn) btn.disabled = true;
       box.className = 'result-box';
       box.textContent = 'Running deterministic check...';
       try {
@@ -422,6 +447,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
+        lastSubmissionKey = key;
         const verdict = data.verdict || 'unknown';
         box.innerHTML =
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
@@ -438,6 +464,8 @@
       } catch (err) {
         box.className = 'result-box error';
         box.textContent = 'Error: ' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -447,11 +475,11 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('p_stmt').value,
         symbol: document.getElementById('p_symbol').value.trim().toUpperCase(),
-        exchange: document.getElementById('p_exchange').value,
+        exchange: document.getElementById('p_exchange').value || null,
         as_of_date: document.getElementById('p_date').value,
         claimed_close: document.getElementById('p_close').value,
-        as_of_now: fmtDate(0)
-      });
+        as_of_now: new Date().toISOString()
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
 
     document.getElementById('form-dividend').addEventListener('submit', (e) => {
@@ -460,10 +488,10 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('d_stmt').value,
         symbol: document.getElementById('d_symbol').value.trim().toUpperCase(),
-        exchange: document.getElementById('d_exchange').value,
+        exchange: document.getElementById('d_exchange').value || null,
         ex_date: document.getElementById('d_date').value,
         claimed_amount: document.getElementById('d_amount').value
-      });
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
 
     document.getElementById('form-lag').addEventListener('submit', (e) => {
@@ -472,9 +500,9 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('l_stmt').value,
         reference_date: document.getElementById('l_ref').value,
-        as_of_now: fmtDate(0),
+        as_of_now: new Date().toISOString(),
         min_lag_days: Number(document.getElementById('l_days').value || 30)
-      });
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
 
     async function loadCase(caseId) {
@@ -514,7 +542,7 @@
           const rid = r.challenge_output_id ?? r.id ?? '';
           const cat = r.category || r.check_type || '';
           const stmt = r.statement || r.summary || r.rationale || r.message || 'Verification receipt #' + rid;
-          const created = r.created_at ? String(r.created_at).slice(0, 19).replace('T', ' ') + ' UTC' : '';
+          const created = fmtTimestampIST(r.created_at);
           return '<div class="receipt">' +
             '<div class="receipt-top">' +
               '<span class="badge ' + badgeClass(v) + '">' + esc(v) + '</span>' +
