@@ -6,3 +6,4 @@ python-dotenv
 psycopg[binary]
 google-genai
 jinja2
+alembic

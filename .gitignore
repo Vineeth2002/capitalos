@@ -5,3 +5,4 @@ __pycache__/
 capitalos.db
 test.db
 .pytest_cache/
+*.db.bak

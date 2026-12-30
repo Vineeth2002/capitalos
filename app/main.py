@@ -3,28 +3,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import app.models  # noqa: F401 - ensures all models are registered
 from app.core.config import settings
-from app.db.base import Base
-from app.db.session import engine
-from app.models import (  # noqa: F401 - ensures tables are registered
-    entity,
-    research_case,
-    claim,
-    claim_relationship,
-    challenge_output,
-    research_session,
-    research_event,
-    research_source,
-    claim_source,
-    security,
-    listing,
-    ingestion_run,
-    source_record,
-    financial_fact,
-    event,
-    fact_classification,
-    claim_evidence,
-)
 from app.api import (
     entities,
     research_cases,
@@ -43,8 +23,6 @@ from app.api import (
 )
 
 app = FastAPI(title=settings.APP_NAME)
-
-Base.metadata.create_all(bind=engine)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
