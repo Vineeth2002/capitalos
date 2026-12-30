@@ -1,8 +1,8 @@
-def test_index_page_loads(client):
+﻿def test_index_page_loads(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "CapitalOS" in response.text
-    assert "Analyze My Reasoning" in response.text
+    assert "Pre-Publish Compliance" in response.text
 
 def test_static_files_are_served(client):
     response = client.get("/static/app.js")
@@ -36,3 +36,4 @@ def test_index_links_to_cases_list(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "/cases" in response.text
+
