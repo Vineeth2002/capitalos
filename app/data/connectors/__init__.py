@@ -1,6 +1,8 @@
 from app.data.connectors.registry import register_connector
 from app.data.connectors.mock_provider_a import MockProviderAConnector
 from app.data.connectors.mock_provider_b import MockProviderBConnector
+from app.data.connectors.nse_bhavcopy import NseBhavcopyConnector
 
 register_connector(MockProviderAConnector.provider_name, MockProviderAConnector)
 register_connector(MockProviderBConnector.provider_name, MockProviderBConnector)
+register_connector(NseBhavcopyConnector.provider_name, NseBhavcopyConnector)

@@ -88,3 +88,74 @@ def get_listing(db, listing_id):
 
 def list_listings(db):
     return db.query(Listing).order_by(Listing.id.asc()).all()
+
+def resolve_or_create_listing(
+    db,
+    *,
+    isin: str,
+    exchange: str,
+    symbol: str,
+    company_name: str | None = None,
+    commit: bool = True,
+) -> Listing:
+    """
+    Idempotently resolve (ISIN, exchange, symbol) to a CapitalOS Listing.
+
+    If a Security with this ISIN already exists, it is reused (supporting
+    dual listings such as NSE + BSE under the same Security).
+    """
+    clean_isin = (isin or "").strip().upper()
+    clean_exchange = (exchange or "").strip().upper()
+    clean_symbol = (symbol or "").strip().upper()
+    if not clean_isin or not clean_exchange or not clean_symbol:
+        raise IdentityError(422, "isin, exchange, and symbol must not be empty")
+
+    security = (
+        db.query(Security)
+        .filter(
+            Security.identifier_type == "ISIN",
+            Security.identifier == clean_isin,
+        )
+        .first()
+    )
+    if security is None:
+        entity = Entity(
+            entity_type="company",
+            canonical_name=(company_name or clean_symbol).strip(),
+            ticker=clean_symbol,
+            exchange=clean_exchange,
+            status="active",
+        )
+        db.add(entity)
+        db.flush()
+
+        security = Security(
+            issuer_entity_id=entity.id,
+            identifier_type="ISIN",
+            identifier=clean_isin,
+        )
+        db.add(security)
+        db.flush()
+
+    listing = (
+        db.query(Listing)
+        .filter(
+            Listing.security_id == security.id,
+            Listing.exchange == clean_exchange,
+            Listing.symbol == clean_symbol,
+        )
+        .first()
+    )
+    if listing is None:
+        listing = Listing(
+            security_id=security.id,
+            exchange=clean_exchange,
+            symbol=clean_symbol,
+        )
+        db.add(listing)
+        db.flush()
+
+    if commit:
+        db.commit()
+        db.refresh(listing)
+    return listing
