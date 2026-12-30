@@ -154,6 +154,7 @@ def ingest_udiff_bhavcopy_csv(
             exchange=exchange,
             symbol=row.get(symbol_field, ""),
             company_name=row.get("FinInstrmNm") or None,
+            exchange_instrument_id=row.get("FinInstrmId") or None,
             commit=False,
         )
         record = dict(row)
@@ -171,3 +172,54 @@ def ingest_udiff_bhavcopy_file(db, file_path: str | Path, **kwargs) -> BhavcopyI
     csv_text = read_bhavcopy_csv_text(file_path)
     _, summary = ingest_udiff_bhavcopy_csv(db, csv_text, **kwargs)
     return summary
+
+
+def backfill_listing_instrument_ids_from_file(
+    db,
+    file_path: str | Path,
+    *,
+    exchange: str,
+    allowed_series: Optional[Iterable[str]] = None,
+    allowed_instrument_types: Optional[Iterable[str]] = None,
+    require_isin: bool = False,
+    symbol_field: str = "TckrSymb",
+) -> int:
+    """Populate NULL Listing.exchange_instrument_id values from a UDiFF Bhavcopy file."""
+    from app.models.listing import Listing
+    from app.models.security import Security
+
+    rows = parse_udiff_bhavcopy_csv(
+        read_bhavcopy_csv_text(file_path),
+        allowed_series=allowed_series,
+        allowed_instrument_types=allowed_instrument_types,
+        require_isin=require_isin,
+    )
+    mapping: dict[tuple[str, str], str] = {}
+    for row in rows:
+        isin = row.get("ISIN", "").strip().upper()
+        sym = row.get(symbol_field, "").strip().upper()
+        inst_id = row.get("FinInstrmId", "").strip()
+        if isin and sym and inst_id:
+            mapping[(isin, sym)] = inst_id
+    if not mapping:
+        return 0
+
+    missing = (
+        db.query(Listing, Security.identifier)
+        .join(Security, Listing.security_id == Security.id)
+        .filter(
+            Listing.exchange == exchange.strip().upper(),
+            Listing.exchange_instrument_id.is_(None),
+            Security.identifier_type == "ISIN",
+        )
+        .all()
+    )
+    updated = 0
+    for listing, isin in missing:
+        inst_id = mapping.get(((isin or "").upper(), listing.symbol.upper()))
+        if inst_id:
+            listing.exchange_instrument_id = inst_id
+            updated += 1
+    if updated:
+        db.commit()
+    return updated

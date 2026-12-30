@@ -96,6 +96,7 @@ def resolve_or_create_listing(
     exchange: str,
     symbol: str,
     company_name: str | None = None,
+    exchange_instrument_id: str | None = None,
     commit: bool = True,
 ) -> Listing:
     """
@@ -107,6 +108,7 @@ def resolve_or_create_listing(
     clean_isin = (isin or "").strip().upper()
     clean_exchange = (exchange or "").strip().upper()
     clean_symbol = (symbol or "").strip().upper()
+    clean_inst_id = (exchange_instrument_id or "").strip() or None
     if not clean_isin or not clean_exchange or not clean_symbol:
         raise IdentityError(422, "isin, exchange, and symbol must not be empty")
 
@@ -151,8 +153,12 @@ def resolve_or_create_listing(
             security_id=security.id,
             exchange=clean_exchange,
             symbol=clean_symbol,
+            exchange_instrument_id=clean_inst_id,
         )
         db.add(listing)
+        db.flush()
+    elif clean_inst_id and not listing.exchange_instrument_id:
+        listing.exchange_instrument_id = clean_inst_id
         db.flush()
 
     if commit:

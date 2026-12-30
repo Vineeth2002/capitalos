@@ -9,11 +9,11 @@ from app.models.corporate_action import CorporateAction
 _BLANK_DATES = {"", "-", "--", "N/A", "NA", "NIL"}
 _CLAUSE_SPLIT_RE = re.compile(r"\s*/(?!-)\s*")
 _SPLIT_RE = re.compile(
-    r"from\s+(?:rs\.?|re\.?)\s*(\d+(?:\.\d+)?)\s*(?:/-)?\s*(?:per\s+share\s+)?to\s+(?:rs\.?|re\.?)\s*(\d+(?:\.\d+)?)",
+    r"from\s+(?:rs\.?|re\.?)\s*-?\s*(\d+(?:\.\d+)?)\s*(?:/-)?\s*(?:per\s+share\s+)?to\s+(?:rs\.?|re\.?)\s*-?\s*(\d+(?:\.\d+)?)",
     re.IGNORECASE,
 )
 _BONUS_RE = re.compile(r"\bbonus\b[^0-9]*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
-_DIVIDEND_RE = re.compile(r"\bdividend\b.*?(?:rs\.?|re\.?)\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
+_DIVIDEND_RE = re.compile(r"\bdividend\b.*?(?:rs\.?|re\.?)\s*-?\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 _SPLIT_KEYWORDS = ("split", "sub-division", "subdivision", "face value", "consolidation")
 
 
@@ -28,10 +28,10 @@ class ParsedAction:
 
 
 def parse_exchange_date(raw_value: Optional[str]) -> Optional[date]:
-    text = (raw_value or "").strip()
+    text = " ".join((raw_value or "").strip().split())
     if text.upper() in _BLANK_DATES:
         return None
-    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%B-%Y", "%d/%m/%Y"):
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%B-%Y", "%d %b %Y", "%d %B %Y", "%d/%m/%Y"):
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:
@@ -39,7 +39,7 @@ def parse_exchange_date(raw_value: Optional[str]) -> Optional[date]:
     raise ValueError(f"Unrecognized corporate action date: {raw_value!r}")
 
 
-def parse_nse_purpose(purpose: str) -> list[ParsedAction]:
+def parse_corporate_action_purpose(purpose: str) -> list[ParsedAction]:
     """Parse an NSE PURPOSE string (including compound '/'-separated clauses)."""
     raw = (purpose or "").strip()
     if not raw:
@@ -100,6 +100,9 @@ def parse_nse_purpose(purpose: str) -> list[ParsedAction]:
                     continue
 
     return parsed
+
+
+parse_nse_purpose = parse_corporate_action_purpose
 
 
 def list_active_corporate_actions(
