@@ -108,3 +108,55 @@ def test_verify_price_dividend_and_education_lag_endpoints(db_session):
         assert r_lag.json()["verdict"] == "compliance_flag"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_get_verification_receipt_and_404(db_session):
+    lst = resolve_or_create_listing(
+        db_session, isin="INE239C01020", exchange="NSE", symbol="STYLAMIND"
+    )
+    db_session.add(
+        FinancialFact(
+            listing_id=lst.id,
+            fact_type="eod_close",
+            value_numeric=Decimal("1000.00"),
+            currency="INR",
+            as_of_date=date(2027, 1, 7),
+        )
+    )
+    db_session.commit()
+
+    def _override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+
+        created = client.post(
+            "/verify/price",
+            json={
+                "statement": "STYLAMIND closed at 1000",
+                "symbol": "STYLAMIND",
+                "exchange": "NSE",
+                "as_of_date": "2027-01-07",
+                "claimed_close": "1000",
+            },
+        )
+        assert created.status_code == 200
+        body = created.json()
+
+        fetched = client.get(f"/verify/receipts/{body['challenge_output_id']}")
+        assert fetched.status_code == 200
+        detail = fetched.json()
+        assert detail["challenge_output_id"] == body["challenge_output_id"]
+        assert detail["case_id"] == body["case_id"]
+        assert detail["claim_ids"] == [body["claim_id"]]
+        assert detail["evidence_ids"] == body["evidence_ids"]
+        assert detail["verdict"] == "supported"
+        assert detail["category"] == "supported:eod_close"
+        assert detail["summary"] == body["summary"]
+
+        missing = client.get("/verify/receipts/999999")
+        assert missing.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

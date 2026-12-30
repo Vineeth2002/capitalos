@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
+from app.models.challenge_output import ChallengeOutput, ChallengeOutputClaim
 from app.models.claim import Claim
+from app.models.claim_evidence import ClaimEvidence
 from app.models.research_case import ResearchCase
 from app.services.verification_service import (
     verify_dividend_claim,
@@ -63,6 +65,16 @@ class VerificationReceiptResponse(BaseModel):
     category: str
     challenge_output_id: int
     evidence_ids: list[int]
+    summary: str
+
+
+class VerificationReceiptDetailResponse(BaseModel):
+    challenge_output_id: int
+    case_id: int
+    claim_ids: list[int]
+    evidence_ids: list[int]
+    verdict: str
+    category: str
     summary: str
 
 
@@ -177,4 +189,44 @@ def verify_lag(payload: EducationLagVerifyRequest, db: Session = Depends(get_db)
         challenge_output_id=res.challenge_output_id,
         evidence_ids=list(res.evidence_ids),
         summary=res.summary,
+    )
+
+
+@router.get("/receipts/{challenge_output_id}", response_model=VerificationReceiptDetailResponse)
+def get_verification_receipt(challenge_output_id: int, db: Session = Depends(get_db)):
+    challenge = db.get(ChallengeOutput, challenge_output_id)
+    if challenge is None:
+        raise HTTPException(status_code=404, detail="Verification receipt not found")
+
+    claim_links = (
+        db.query(ChallengeOutputClaim)
+        .filter(ChallengeOutputClaim.challenge_output_id == challenge.id)
+        .order_by(ChallengeOutputClaim.id.asc())
+        .all()
+    )
+    claim_ids = [link.claim_id for link in claim_links]
+
+    evidence_ids: list[int] = []
+    if claim_ids:
+        seen_ev: set[int] = set()
+        ev_rows = (
+            db.query(ClaimEvidence.id)
+            .filter(ClaimEvidence.claim_id.in_(claim_ids))
+            .order_by(ClaimEvidence.id.asc())
+            .all()
+        )
+        for (ev_id,) in ev_rows:
+            if ev_id not in seen_ev:
+                seen_ev.add(ev_id)
+                evidence_ids.append(ev_id)
+
+    verdict = challenge.category.split(":", 1)[0] if challenge.category else "unknown"
+    return VerificationReceiptDetailResponse(
+        challenge_output_id=challenge.id,
+        case_id=challenge.research_case_id,
+        claim_ids=claim_ids,
+        evidence_ids=evidence_ids,
+        verdict=verdict,
+        category=challenge.category,
+        summary=challenge.text,
     )
