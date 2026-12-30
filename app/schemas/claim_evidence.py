@@ -2,6 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
+from pydantic import ConfigDict
 from pydantic import BaseModel, model_validator
 
 from app.schemas.financial_fact import FinancialFactResponse
@@ -41,5 +42,4 @@ class ClaimEvidenceResponse(BaseModel):
     financial_fact: Optional[FinancialFactResponse] = None
     event: Optional[EventResponse] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

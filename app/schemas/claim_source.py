@@ -2,6 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
+from pydantic import ConfigDict
 from pydantic import BaseModel
 
 from app.schemas.research_source import ResearchSourceResponse
@@ -28,5 +29,4 @@ class ClaimSourceResponse(BaseModel):
     created_at: datetime
     source: ResearchSourceResponse
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

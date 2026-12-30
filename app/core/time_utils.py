@@ -19,3 +19,7 @@ def to_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
     if value.tzinfo is not None and value.utcoffset() is not None:
         return value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.replace(tzinfo=None)
+
+def utc_now() -> datetime:
+    """Return current UTC time as a naive datetime (matches TIMESTAMP WITHOUT TIME ZONE)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)

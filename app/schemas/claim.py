@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Optional, Literal
+from pydantic import ConfigDict
 from pydantic import BaseModel
 
 TemporalOrientation = Literal["historical", "current", "forecast"]
@@ -50,5 +51,4 @@ class ClaimResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
