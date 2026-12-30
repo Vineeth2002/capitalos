@@ -160,3 +160,97 @@ def test_get_verification_receipt_and_404(db_session):
         assert missing.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_list_verification_receipts_filters(db_session):
+    lst = resolve_or_create_listing(
+        db_session, isin="INE239C01020", exchange="NSE", symbol="STYLAMIND"
+    )
+    db_session.add(
+        FinancialFact(
+            listing_id=lst.id,
+            fact_type="eod_close",
+            value_numeric=Decimal("1000.00"),
+            currency="INR",
+            as_of_date=date(2027, 1, 7),
+        )
+    )
+    db_session.add(
+        CorporateAction(
+            security_id=lst.security_id,
+            exchange="NSE",
+            source_symbol="STYLAMIND",
+            action_type="split",
+            ex_date=date(2027, 1, 8),
+            ratio_numerator=Decimal("5"),
+            ratio_denominator=Decimal("1"),
+            purpose_raw="Split 5 -> 1",
+        )
+    )
+    db_session.commit()
+
+    def _override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+
+        r_sup = client.post(
+            "/verify/price",
+            json={
+                "case_title": "Case Alpha",
+                "statement": "STYLAMIND closed at 1000",
+                "symbol": "STYLAMIND",
+                "exchange": "NSE",
+                "as_of_date": "2027-01-07",
+                "claimed_close": "1000",
+            },
+        )
+        assert r_sup.status_code == 200
+        alpha_case_id = r_sup.json()["case_id"]
+
+        r_adj = client.post(
+            "/verify/price",
+            json={
+                "case_title": "Case Alpha",
+                "statement": "STYLAMIND fell to 200",
+                "symbol": "STYLAMIND",
+                "exchange": "NSE",
+                "as_of_date": "2027-01-07",
+                "claimed_close": "200",
+            },
+        )
+        assert r_adj.status_code == 200
+
+        r_lag = client.post(
+            "/verify/education-lag",
+            json={
+                "case_title": "Case Beta",
+                "statement": "Recent educational chart",
+                "reference_date": "2026-12-20",
+                "as_of_now": datetime(2026, 12, 30, 12, 0, 0).isoformat(),
+            },
+        )
+        assert r_lag.status_code == 200
+        beta_case_id = r_lag.json()["case_id"]
+
+        all_res = client.get("/verify/receipts")
+        assert all_res.status_code == 200
+        assert len(all_res.json()) >= 3
+
+        alpha_res = client.get(f"/verify/receipts?case_id={alpha_case_id}")
+        assert alpha_res.status_code == 200
+        assert {item["case_id"] for item in alpha_res.json()} == {alpha_case_id}
+        assert len(alpha_res.json()) == 2
+
+        flagged_res = client.get(f"/verify/receipts?case_id={beta_case_id}&verdict=compliance_flag")
+        assert flagged_res.status_code == 200
+        assert len(flagged_res.json()) == 1
+        assert flagged_res.json()[0]["verdict"] == "compliance_flag"
+
+        empty_res = client.get(f"/verify/receipts?case_id={alpha_case_id}&verdict=contradicted")
+        assert empty_res.status_code == 200
+        assert empty_res.json() == []
+    finally:
+        app.dependency_overrides.clear()
