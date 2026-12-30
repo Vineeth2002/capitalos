@@ -4,6 +4,7 @@ from app.models import (  # noqa: F401
     claim_evidence,
     claim_relationship,
     claim_source,
+    corporate_action,
     entity,
     event,
     fact_classification,
