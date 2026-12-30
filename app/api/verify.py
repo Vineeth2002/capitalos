@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -190,6 +190,87 @@ def verify_lag(payload: EducationLagVerifyRequest, db: Session = Depends(get_db)
         evidence_ids=list(res.evidence_ids),
         summary=res.summary,
     )
+
+
+@router.get("/receipts", response_model=list[VerificationReceiptDetailResponse])
+def list_verification_receipts(
+    case_id: Optional[int] = Query(default=None, ge=1),
+    verdict: Optional[str] = Query(default=None, min_length=1),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+):
+    q = db.query(ChallengeOutput)
+    if case_id is not None:
+        q = q.filter(ChallengeOutput.research_case_id == case_id)
+    if verdict is not None:
+        clean_verdict = verdict.strip().lower()
+        q = q.filter(
+            (ChallengeOutput.category == clean_verdict)
+            | (ChallengeOutput.category.like(f"{clean_verdict}:%"))
+        )
+
+    challenges = (
+        q.order_by(ChallengeOutput.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    if not challenges:
+        return []
+
+    challenge_ids = [c.id for c in challenges]
+    claim_links = (
+        db.query(ChallengeOutputClaim)
+        .filter(ChallengeOutputClaim.challenge_output_id.in_(challenge_ids))
+        .order_by(ChallengeOutputClaim.id.asc())
+        .all()
+    )
+    claims_by_challenge: dict[int, list[int]] = {cid: [] for cid in challenge_ids}
+    all_claim_ids: list[int] = []
+    seen_claims: set[int] = set()
+    for link in claim_links:
+        claims_by_challenge.setdefault(link.challenge_output_id, []).append(link.claim_id)
+        if link.claim_id not in seen_claims:
+            seen_claims.add(link.claim_id)
+            all_claim_ids.append(link.claim_id)
+
+    evidence_by_claim: dict[int, list[int]] = {}
+    if all_claim_ids:
+        ev_rows = (
+            db.query(ClaimEvidence.claim_id, ClaimEvidence.id)
+            .filter(ClaimEvidence.claim_id.in_(all_claim_ids))
+            .order_by(ClaimEvidence.id.asc())
+            .all()
+        )
+        for claim_id, ev_id in ev_rows:
+            bucket = evidence_by_claim.setdefault(claim_id, [])
+            if ev_id not in bucket:
+                bucket.append(ev_id)
+
+    receipts: list[VerificationReceiptDetailResponse] = []
+    for ch in challenges:
+        c_ids = claims_by_challenge.get(ch.id, [])
+        ev_ids: list[int] = []
+        seen_ev: set[int] = set()
+        for cid in c_ids:
+            for eid in evidence_by_claim.get(cid, []):
+                if eid not in seen_ev:
+                    seen_ev.add(eid)
+                    ev_ids.append(eid)
+        receipt_verdict = ch.category.split(":", 1)[0] if ch.category else "unknown"
+        receipts.append(
+            VerificationReceiptDetailResponse(
+                challenge_output_id=ch.id,
+                case_id=ch.research_case_id,
+                claim_ids=c_ids,
+                evidence_ids=ev_ids,
+                verdict=receipt_verdict,
+                category=ch.category,
+                summary=ch.text,
+            )
+        )
+    return receipts
 
 
 @router.get("/receipts/{challenge_output_id}", response_model=VerificationReceiptDetailResponse)
