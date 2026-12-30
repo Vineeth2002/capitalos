@@ -90,3 +90,71 @@ TradDt,ISIN,TckrSymb,SctySrs,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,TtlTradg
     assert db_session.query(FinancialFact).count() == 0
     assert db_session.query(SourceRecord).count() == 0
     assert db_session.query(IngestionRun).one().status == "failed"
+
+
+def test_reingest_skips_duplicates_and_avoids_empty_run(db_session):
+    _ensure_registered()
+    first = ingest_nse_bhavcopy_csv(db_session, SAMPLE_BHAVCOPY)
+    second = ingest_nse_bhavcopy_csv(db_session, SAMPLE_BHAVCOPY)
+
+    assert len(first) == 10
+    assert second == []
+    assert db_session.query(FinancialFact).count() == 10
+    assert db_session.query(SourceRecord).count() == 2
+    assert db_session.query(IngestionRun).count() == 1
+
+
+def test_intra_file_duplicates_and_failed_run_retry(db_session):
+    _ensure_registered()
+    bad_csv = """\
+TradDt,ISIN,TckrSymb,SctySrs,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,TtlTradgVol
+2026-12-30,INE002A01018,RELIANCE,EQ,RELIANCE INDUSTRIES LTD,1250.50,BAD,1245.25,1262.75,8450123
+"""
+    with pytest.raises(ValueError):
+        ingest_nse_bhavcopy_csv(db_session, bad_csv)
+
+    dup_csv = """\
+TradDt,ISIN,TckrSymb,SctySrs,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,TtlTradgVol
+2026-12-30,INE002A01018,RELIANCE,EQ,RELIANCE INDUSTRIES LTD,1250.50,1268.00,1245.25,1262.75,8450123
+2026-12-30,INE002A01018,RELIANCE,EQ,RELIANCE INDUSTRIES LTD,1250.50,1268.00,1245.25,1262.75,8450123
+"""
+    created = ingest_nse_bhavcopy_csv(db_session, dup_csv)
+    assert len(created) == 5
+    statuses = [r.status for r in db_session.query(IngestionRun).order_by(IngestionRun.id).all()]
+    assert statuses == ["failed", "completed"]
+
+
+def test_ingest_zip_file_and_cli(db_session, tmp_path, monkeypatch, capsys):
+    import zipfile
+    from app.cli import ingest_nse_bhavcopy as cli_mod
+    from app.data.ingestion.nse_bhavcopy import ingest_nse_bhavcopy_file
+
+    _ensure_registered()
+    zip_path = tmp_path / "BhavCopy_NSE_CM_20261230.csv.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("BhavCopy_NSE_CM_20261230.csv", SAMPLE_BHAVCOPY)
+
+    class _NoCloseSession:
+        def __init__(self, s):
+            self._s = s
+        def close(self):
+            pass
+        def __getattr__(self, name):
+            return getattr(self._s, name)
+
+    monkeypatch.setattr(cli_mod, "SessionLocal", lambda: _NoCloseSession(db_session))
+    assert cli_mod.main([str(zip_path)]) == 0
+    out = capsys.readouterr().out
+    assert "Rows ingested: 2" in out
+    assert "Facts created: 10" in out
+
+    rerun = ingest_nse_bhavcopy_file(db_session, zip_path)
+    assert (rerun.rows_parsed, rerun.rows_skipped, rerun.rows_ingested, rerun.facts_created) == (2, 2, 0, 0)
+
+    empty_zip = tmp_path / "empty.zip"
+    with zipfile.ZipFile(empty_zip, "w") as zf:
+        zf.writestr("readme.txt", "no csv")
+    with pytest.raises(ValueError, match="Expected exactly 1 CSV"):
+        ingest_nse_bhavcopy_file(db_session, empty_zip)
+
+    assert cli_mod.main([str(tmp_path / "missing.csv")]) == 1

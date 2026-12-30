@@ -48,6 +48,11 @@ def _parse_date(raw_value) -> date:
         raise ValueError(f"Invalid TradDt (expected YYYY-MM-DD): {raw_value!r}") from exc
 
 
+
+def build_record_identifier(isin: str, symbol: str, trad_dt: date) -> str:
+    return f"NSE:{isin.strip().upper()}:{symbol.strip().upper()}:{trad_dt.isoformat()}"
+
+
 class NseBhavcopyConnector(FinancialDataConnector):
     """
     Adapter for NSE UDiFF daily equity Bhavcopy records.
@@ -81,7 +86,7 @@ class NseBhavcopyConnector(FinancialDataConnector):
 
             trad_dt = _parse_date(record["TradDt"])
             source_id = record.get("source_id")
-            record_identifier = f"NSE:{isin}:{symbol}:{trad_dt.isoformat()}"
+            record_identifier = build_record_identifier(isin, symbol, trad_dt)
 
             for csv_field, fact_type in PRICE_FIELDS:
                 canonical.append(
