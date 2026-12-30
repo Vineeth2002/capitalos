@@ -1,53 +1,543 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>CapitalOS</title>
-<link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapitalOS — Pre-Publish Compliance Verifier</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --primary: #0f172a;
+      --primary-hover: #1e293b;
+      --accent: #2563eb;
+      --green-bg: #ecfdf5; --green-fg: #065f46; --green-bd: #a7f3d0;
+      --amber-bg: #fffbeb; --amber-fg: #92400e; --amber-bd: #fde68a;
+      --red-bg: #fff1f2; --red-fg: #9f1239; --red-bd: #fecdd3;
+      --slate-bg: #f1f5f9; --slate-fg: #334155; --slate-bd: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 24px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: #1e293b;
+      color: #93c5fd;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+    }
+    .header-links { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #cbd5e1; }
+    .header-links a {
+      color: #fff;
+      text-decoration: none;
+      background: #1e293b;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      font-weight: 500;
+    }
+    .header-links a:hover { background: #334155; }
+    .trust-bar {
+      background: #eff6ff;
+      border-bottom: 1px solid #dbeafe;
+      color: #1e3a8a;
+      font-size: 12.5px;
+      padding: 9px 24px;
+    }
+    .trust-bar-inner { max-width: 1200px; margin: 0 auto; }
+    main {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 24px 48px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-sub { font-size: 12.5px; color: var(--subtle); margin-bottom: 16px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--slate-bg);
+      padding: 4px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .field { margin-bottom: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 4px; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--slate-bg); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; }
+    .hidden { display: none; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .v-supported { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
+    .v-misleading_unadjusted { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bd); }
+    .v-compliance_flag, .v-contradicted { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
+    .v-default { background: var(--slate-bg); color: var(--slate-fg); border-color: var(--slate-bd); }
+    .result-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12.5px;
+    }
+    .result-box.error { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-fg); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .case-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .case-bar input { width: 110px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 550px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-val { font-size: 20px; font-weight: 700; line-height: 1.2; }
+    .kpi-lbl { font-size: 11px; color: var(--subtle); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+    .export-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .receipt-list { display: flex; flex-direction: column; gap: 10px; }
+    .receipt {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fff;
+    }
+    .receipt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .receipt-meta { font-size: 11.5px; color: var(--subtle); display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+    .empty {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--subtle);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+  </style>
 </head>
 <body>
-<div class="container">
-  <h1>CapitalOS</h1>
-  <p class="subtitle">Structure your reasoning. See it challenged. <a href="/cases">View existing Research Cases →</a></p>
-  <p class="reason">This is a research prototype. Interaction data is recorded anonymously to improve the product. Please avoid entering names, contact details, or other sensitive information.</p>
-
-  <section id="step-input" class="step">
-    <h2>1. Describe your decision</h2>
-    <label>Title</label>
-    <input type="text" id="title" placeholder="e.g. RBI Grade B vs SSC CGL">
-    <label>Your reasoning</label>
-    <textarea id="reasoning-text" rows="10" placeholder="Describe the decision you're thinking about. Include your options, assumptions, doubts, contradictions and uncertainty."></textarea>
-    <button id="btn-analyze">Analyze My Reasoning</button>
-    <div id="analyze-error" class="error"></div>
-  </section>
-
-  <section id="step-review" class="step hidden">
-    <h2>2. Review what CapitalOS understood</h2>
-    <div id="needs-more" class="notice hidden"></div>
-
-    <div id="review-content" class="hidden">
-      <h3>Objective / Context</h3>
-      <textarea id="objective-context" rows="2"></textarea>
-
-      <h3>Your claims</h3>
-      <div id="draft-claims"></div>
-
-      <h3>AI-inferred candidates (not yet your claims)</h3>
-      <div id="inferred-candidates"></div>
-
-      <button id="btn-confirm">Confirm Reasoning</button>
-      <div id="confirm-error" class="error"></div>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>CapitalOS</h1>
+        <span>Pre-Publish Compliance QA</span>
+      </div>
+      <div class="header-links">
+        <span>SEBI 30-Day Lag &bull; Local Engine</span>
+        <a href="/docs" target="_blank">API Docs &rarr;</a>
+      </div>
     </div>
-  </section>
+  </header>
 
-  <section id="step-challenge" class="step hidden">
-    <h2>3. Challenge your reasoning</h2>
-    <button id="btn-challenge">Challenge My Reasoning</button>
-    <div id="challenge-error" class="error"></div>
-    <div id="challenge-results"></div>
-  </section>
-</div>
-<script src="/static/research-log.js"></script>
-<script src="/static/app.js"></script>
+  <div class="trust-bar">
+    <div class="trust-bar-inner">
+      <strong>Scope &amp; Privacy:</strong> Deterministic checks against structured exchange filings&mdash;no LLM guessing. Drafts stay local and are not used for training. Does not replace SEBI&rsquo;s PaRRVA for official past-return certification.
+    </div>
+  </div>
+
+  <main>
+    <section class="card">
+      <div class="card-title">Run Verification Check</div>
+      <div class="card-sub">Validate a draft claim and append a timestamped audit receipt.</div>
+
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="price">Price / Split</button>
+        <button type="button" class="tab" data-tab="dividend">Dividend</button>
+        <button type="button" class="tab" data-tab="lag">30-Day Edu Lag</button>
+      </div>
+
+      <div class="field">
+        <label for="case_title">Research / Content Case Title</label>
+        <input id="case_title" value="Demo Pre-Publish Compliance Bundle" />
+      </div>
+
+      <form id="form-price" class="verify-form">
+        <div class="row-2">
+          <div class="field">
+            <label for="p_symbol">Symbol</label>
+            <input id="p_symbol" value="STYLAMIND" required />
+          </div>
+          <div class="field">
+            <label for="p_exchange">Exchange</label>
+            <select id="p_exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option></select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="p_date">Price As-Of Date</label>
+            <input id="p_date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="p_close">Claimed Close (INR)</label>
+            <input id="p_close" type="number" step="0.01" value="200.00" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="p_stmt">Draft Statement</label>
+          <textarea id="p_stmt" required>STYLAMIND traded at INR 200 before the 5:1 split (unadjusted)</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Verify EOD Price</button>
+      </form>
+
+      <form id="form-dividend" class="verify-form hidden">
+        <div class="row-2">
+          <div class="field">
+            <label for="d_symbol">Symbol</label>
+            <input id="d_symbol" value="IOC" required />
+          </div>
+          <div class="field">
+            <label for="d_exchange">Exchange</label>
+            <select id="d_exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option></select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="d_date">Ex-Date</label>
+            <input id="d_date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="d_amount">Claimed Dividend (INR)</label>
+            <input id="d_amount" type="number" step="0.01" value="3.00" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="d_stmt">Draft Statement</label>
+          <textarea id="d_stmt" required>IOC paid Rs 3 interim dividend</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Verify Dividend Filing</button>
+      </form>
+
+      <form id="form-lag" class="verify-form hidden">
+        <div class="row-2">
+          <div class="field">
+            <label for="l_ref">Data Reference Date</label>
+            <input id="l_ref" type="date" required />
+          </div>
+          <div class="field">
+            <label for="l_days">Required Lag (Days)</label>
+            <input id="l_days" type="number" value="30" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="l_stmt">Draft Statement</label>
+          <textarea id="l_stmt" required>Educational chart referencing price data from 10 days ago</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Check SEBI 30-Day Lag</button>
+      </form>
+
+      <div id="submit-result" class="result-box hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Audit Case &amp; Receipts</span>
+        <span id="case-badge" class="mono" style="color: var(--subtle);">Case #1</span>
+      </div>
+      <div class="card-sub">Inspect deterministic verdicts and export sign-off bundles.</div>
+
+      <div class="case-bar">
+        <input id="case_id_input" type="number" min="1" value="1" aria-label="Case ID" />
+        <button type="button" id="load-case-btn" class="btn btn-secondary btn-sm">Load Case</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-val" id="k-total">&ndash;</div><div class="kpi-lbl">Total</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-supported" style="color: var(--green-fg);">&ndash;</div><div class="kpi-lbl">Supported</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-warn" style="color: var(--amber-fg);">&ndash;</div><div class="kpi-lbl">Unadjusted</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-flags" style="color: var(--red-fg);">&ndash;</div><div class="kpi-lbl">SEBI Flags</div></div>
+      </div>
+
+      <div class="export-bar">
+        <a id="btn-json" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=json" target="_blank">Download JSON Audit Bundle</a>
+        <a id="btn-csv" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=csv" target="_blank">Download CSV Log</a>
+      </div>
+
+      <div id="receipt-list" class="receipt-list">
+        <div class="empty">Loading case receipts&hellip;</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fmtDate = (daysAgo) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      return d.toISOString().slice(0, 10);
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const badgeClass = (v) => ['supported','misleading_unadjusted','compliance_flag','contradicted'].includes(v) ? 'v-' + v : 'v-default';
+
+    document.getElementById('p_date').value = fmtDate(45);
+    document.getElementById('d_date').value = fmtDate(35);
+    document.getElementById('l_ref').value = fmtDate(10);
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.verify-form').forEach((f) => f.classList.add('hidden'));
+        document.getElementById('form-' + btn.dataset.tab).classList.remove('hidden');
+        document.getElementById('submit-result').classList.add('hidden');
+      });
+    });
+
+    async function postVerify(url, payload) {
+      const box = document.getElementById('submit-result');
+      box.className = 'result-box';
+      box.textContent = 'Running deterministic check...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
+        const verdict = data.verdict || 'unknown';
+        box.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+            '<strong>Receipt Recorded</strong>' +
+            '<span class="badge ' + badgeClass(verdict) + '">' + esc(verdict) + '</span>' +
+          '</div>' +
+          '<div class="mono">case_id=' + esc(data.case_id) +
+          (data.challenge_output_id ? ' &bull; receipt_id=' + esc(data.challenge_output_id) : '') +
+          '</div>';
+        if (data.case_id) {
+          document.getElementById('case_id_input').value = data.case_id;
+          await loadCase(data.case_id);
+        }
+      } catch (err) {
+        box.className = 'result-box error';
+        box.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    document.getElementById('form-price').addEventListener('submit', (e) => {
+      e.preventDefault();
+      postVerify('/verify/price', {
+        case_title: document.getElementById('case_title').value,
+        statement: document.getElementById('p_stmt').value,
+        symbol: document.getElementById('p_symbol').value.trim().toUpperCase(),
+        exchange: document.getElementById('p_exchange').value,
+        as_of_date: document.getElementById('p_date').value,
+        claimed_close: document.getElementById('p_close').value,
+        as_of_now: fmtDate(0)
+      });
+    });
+
+    document.getElementById('form-dividend').addEventListener('submit', (e) => {
+      e.preventDefault();
+      postVerify('/verify/dividend', {
+        case_title: document.getElementById('case_title').value,
+        statement: document.getElementById('d_stmt').value,
+        symbol: document.getElementById('d_symbol').value.trim().toUpperCase(),
+        exchange: document.getElementById('d_exchange').value,
+        ex_date: document.getElementById('d_date').value,
+        claimed_amount: document.getElementById('d_amount').value
+      });
+    });
+
+    document.getElementById('form-lag').addEventListener('submit', (e) => {
+      e.preventDefault();
+      postVerify('/verify/education-lag', {
+        case_title: document.getElementById('case_title').value,
+        statement: document.getElementById('l_stmt').value,
+        reference_date: document.getElementById('l_ref').value,
+        as_of_now: fmtDate(0),
+        min_lag_days: Number(document.getElementById('l_days').value || 30)
+      });
+    });
+
+    async function loadCase(caseId) {
+      document.getElementById('case-badge').textContent = 'Case #' + caseId;
+      document.getElementById('btn-json').href = '/verify/cases/' + caseId + '/export?format=json';
+      document.getElementById('btn-csv').href = '/verify/cases/' + caseId + '/export?format=csv';
+      const listEl = document.getElementById('receipt-list');
+
+      try {
+        const sRes = await fetch('/verify/cases/' + caseId + '/summary');
+        if (!sRes.ok) {
+          ['k-total','k-supported','k-warn','k-flags'].forEach((id) => document.getElementById(id).textContent = '0');
+          listEl.innerHTML = '<div class="empty">No receipts found for Case #' + esc(caseId) + '. Run a check on the left or load a seeded case.</div>';
+          return;
+        }
+        const summary = await sRes.json();
+        const vc = summary.verdict_counts || {};
+        document.getElementById('k-total').textContent = summary.total_receipts ?? 0;
+        document.getElementById('k-supported').textContent = vc.supported ?? 0;
+        document.getElementById('k-warn').textContent = vc.misleading_unadjusted ?? 0;
+        document.getElementById('k-flags').textContent = summary.compliance_flag_count ?? vc.compliance_flag ?? 0;
+
+        const rRes = await fetch('/verify/receipts?case_id=' + caseId + '&limit=50');
+        const rData = rRes.ok ? await rRes.json() : [];
+        const items = Array.isArray(rData) ? rData : (rData.items || rData.receipts || []);
+
+        if (!items.length) {
+          const cats = Object.entries(summary.category_counts || {});
+          listEl.innerHTML = cats.length
+            ? cats.map(([k, v]) => '<div class="receipt"><span class="mono">' + esc(k) + '</span>: <strong>' + esc(v) + '</strong></div>').join('')
+            : '<div class="empty">No receipts recorded in this case yet.</div>';
+          return;
+        }
+
+        listEl.innerHTML = items.map((r) => {
+          const v = r.verdict || 'unknown';
+          const rid = r.challenge_output_id ?? r.id ?? '';
+          const cat = r.category || r.check_type || '';
+          const stmt = r.statement || r.summary || r.rationale || r.message || 'Verification receipt #' + rid;
+          const created = r.created_at ? String(r.created_at).slice(0, 19).replace('T', ' ') + ' UTC' : '';
+          return '<div class="receipt">' +
+            '<div class="receipt-top">' +
+              '<span class="badge ' + badgeClass(v) + '">' + esc(v) + '</span>' +
+              '<span class="mono" style="color:var(--subtle);">' + esc(cat || 'Receipt #' + rid) + '</span>' +
+            '</div>' +
+            '<div style="font-size:13px;color:var(--text);">' + esc(stmt) + '</div>' +
+            '<div class="receipt-meta mono">' +
+              (rid ? '<span>ID: ' + esc(rid) + '</span>' : '') +
+              (created ? '<span>' + esc(created) + '</span>' : '') +
+            '</div>' +
+          '</div>';
+        }).join('');
+      } catch (err) {
+        listEl.innerHTML = '<div class="empty">Could not load case: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    document.getElementById('load-case-btn').addEventListener('click', () => {
+      const id = document.getElementById('case_id_input').value || 1;
+      loadCase(id);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => loadCase(1));
+  </script>
 </body>
 </html>
