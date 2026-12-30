@@ -321,3 +321,63 @@ def test_dividend_evidence_and_case_summary(db_session):
         assert missing.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_export_case_verification_json_and_csv(db_session):
+    lst = resolve_or_create_listing(
+        db_session, isin="INE242A01010", exchange="NSE", symbol="IOC"
+    )
+    db_session.add(
+        CorporateAction(
+            security_id=lst.security_id,
+            exchange="NSE",
+            source_symbol="IOC",
+            action_type="dividend",
+            ex_date=date(2026, 12, 30),
+            cash_amount=Decimal("3"),
+            currency="INR",
+            purpose_raw="Interim Dividend - Rs 3 Per Share",
+        )
+    )
+    db_session.commit()
+
+    def _override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+
+        div_res = client.post(
+            "/verify/dividend",
+            json={
+                "case_title": "Export Case",
+                "statement": "IOC paid Rs 3 interim dividend",
+                "symbol": "IOC",
+                "exchange": "NSE",
+                "ex_date": "2026-12-30",
+                "claimed_amount": "3",
+            },
+        )
+        assert div_res.status_code == 200
+        case_id = div_res.json()["case_id"]
+
+        json_res = client.get(f"/verify/cases/{case_id}/export?format=json")
+        assert json_res.status_code == 200
+        assert "application/json" in json_res.headers["content-type"]
+        bundle = json_res.json()
+        assert bundle["case_id"] == case_id
+        assert bundle["total_receipts"] == 1
+        assert len(bundle["receipts"][0]["evidence_ids"]) >= 1
+
+        csv_res = client.get(f"/verify/cases/{case_id}/export?format=csv")
+        assert csv_res.status_code == 200
+        assert "text/csv" in csv_res.headers["content-type"]
+        lines = csv_res.text.strip().splitlines()
+        assert len(lines) == 2
+        assert "challenge_output_id" in lines[0]
+
+        missing = client.get("/verify/cases/999999/export")
+        assert missing.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

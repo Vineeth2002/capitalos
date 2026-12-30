@@ -2,7 +2,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
+import csv
+import io
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -20,12 +25,15 @@ from app.services.verification_service import (
 router = APIRouter(prefix="/verify", tags=["verify"])
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+try:
+    from app.db.session import get_db as get_db  # type: ignore[no-redef]
+except ImportError:
+    def get_db():
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
 
 
 class PriceVerifyRequest(BaseModel):
@@ -348,4 +356,135 @@ def get_case_verification_summary(case_id: int, db: Session = Depends(get_db)):
         verdict_counts=verdict_counts,
         category_counts=category_counts,
         compliance_flag_count=verdict_counts.get("compliance_flag", 0),
+    )
+
+
+@router.get("/cases/{case_id}/export")
+def export_case_verification_bundle(
+    case_id: int,
+    format: str = Query(default="json", pattern="^(json|csv)$"),
+    db: Session = Depends(get_db),
+):
+    case = db.get(ResearchCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Research case not found")
+
+    challenges = (
+        db.query(ChallengeOutput)
+        .filter(ChallengeOutput.research_case_id == case_id)
+        .order_by(ChallengeOutput.id.asc())
+        .all()
+    )
+    challenge_ids = [c.id for c in challenges]
+
+    claim_links = (
+        db.query(ChallengeOutputClaim)
+        .filter(ChallengeOutputClaim.challenge_output_id.in_(challenge_ids))
+        .order_by(ChallengeOutputClaim.id.asc())
+        .all()
+        if challenge_ids
+        else []
+    )
+    claims_by_challenge: dict[int, list[int]] = {cid: [] for cid in challenge_ids}
+    all_claim_ids: list[int] = []
+    seen_claims: set[int] = set()
+    for link in claim_links:
+        claims_by_challenge.setdefault(link.challenge_output_id, []).append(link.claim_id)
+        if link.claim_id not in seen_claims:
+            seen_claims.add(link.claim_id)
+            all_claim_ids.append(link.claim_id)
+
+    evidence_by_claim: dict[int, list[int]] = {}
+    if all_claim_ids:
+        ev_rows = (
+            db.query(ClaimEvidence.claim_id, ClaimEvidence.id)
+            .filter(ClaimEvidence.claim_id.in_(all_claim_ids))
+            .order_by(ClaimEvidence.id.asc())
+            .all()
+        )
+        for claim_id, ev_id in ev_rows:
+            bucket = evidence_by_claim.setdefault(claim_id, [])
+            if ev_id not in bucket:
+                bucket.append(ev_id)
+
+    verdict_counts: dict[str, int] = {}
+    category_counts: dict[str, int] = {}
+    rows: list[dict] = []
+    for ch in challenges:
+        cat = ch.category or "unknown"
+        verdict = cat.split(":", 1)[0]
+        verdict_counts[verdict] = verdict_counts.get(verdict, 0) + 1
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+
+        c_ids = claims_by_challenge.get(ch.id, [])
+        ev_ids: list[int] = []
+        seen_ev: set[int] = set()
+        for cid in c_ids:
+            for eid in evidence_by_claim.get(cid, []):
+                if eid not in seen_ev:
+                    seen_ev.add(eid)
+                    ev_ids.append(eid)
+
+        rows.append(
+            {
+                "challenge_output_id": ch.id,
+                "case_id": case_id,
+                "claim_ids": c_ids,
+                "evidence_ids": ev_ids,
+                "verdict": verdict,
+                "category": cat,
+                "summary": ch.text,
+            }
+        )
+
+    if format == "csv":
+        buf = io.StringIO()
+        writer = csv.DictWriter(
+            buf,
+            fieldnames=[
+                "challenge_output_id",
+                "case_id",
+                "claim_ids",
+                "evidence_ids",
+                "verdict",
+                "category",
+                "summary",
+            ],
+        )
+        writer.writeheader()
+        for r in rows:
+            writer.writerow(
+                {
+                    "challenge_output_id": r["challenge_output_id"],
+                    "case_id": r["case_id"],
+                    "claim_ids": ";".join(str(x) for x in r["claim_ids"]),
+                    "evidence_ids": ";".join(str(x) for x in r["evidence_ids"]),
+                    "verdict": r["verdict"],
+                    "category": r["category"],
+                    "summary": r["summary"],
+                }
+            )
+        return StreamingResponse(
+            iter([buf.getvalue()]),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="case_{case_id}_compliance.csv"'
+            },
+        )
+
+    bundle = {
+        "case_id": case_id,
+        "case_title": case.title,
+        "total_receipts": len(rows),
+        "compliance_flag_count": verdict_counts.get("compliance_flag", 0),
+        "verdict_counts": verdict_counts,
+        "category_counts": category_counts,
+        "receipts": rows,
+    }
+    return Response(
+        content=json.dumps(bundle, ensure_ascii=False, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="case_{case_id}_compliance.json"'
+        },
     )
