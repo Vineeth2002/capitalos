@@ -8,3 +8,5 @@ test.db
 *.db.bak
 
 data/bhavcopy_cache/
+
+logs/
