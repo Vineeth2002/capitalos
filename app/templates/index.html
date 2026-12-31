@@ -273,6 +273,7 @@
         <button type="button" class="tab active" data-tab="price">Price / Split</button>
         <button type="button" class="tab" data-tab="dividend">Dividend</button>
         <button type="button" class="tab" data-tab="lag">30-Day Edu Lag</button>
+        <button type="button" class="tab" data-tab="bulk">Bulk Draft / CSV</button>
       </div>
 
       <div class="field">
@@ -354,6 +355,26 @@
         <button type="submit" class="btn btn-primary">Check SEBI 30-Day Lag</button>
       </form>
 
+      <form id="form-bulk" class="verify-form hidden">
+        <div class="field">
+          <label for="b_text">Paste Draft Paragraph / Tweet (optional)</label>
+          <textarea id="b_text" rows="5" placeholder="Example: On 2026-12-30, IOC declared a dividend of Rs. 3. Also review TCS close at Rs. 4100 on 2026-12-24."></textarea>
+        </div>
+        <div class="field">
+          <label for="b_csv_file">Or Upload CSV (optional &mdash; columns: type,symbol,exchange,date,value,statement)</label>
+          <input id="b_csv_file" type="file" accept=".csv,.txt" />
+        </div>
+        <div class="field" style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400;">
+            <input id="b_edu" type="checkbox" checked style="width:auto;" /> Educational (enforce 30-day lag)
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400;">
+            <input id="b_lag" type="checkbox" checked style="width:auto;" /> Check standalone dates for lag
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Extract &amp; Verify All Claims</button>
+      </form>
+
       <div id="submit-result" class="result-box hidden"></div>
     </section>
 
@@ -391,7 +412,22 @@
     const fmtDate = (daysAgo) => {
       const d = new Date();
       d.setDate(d.getDate() - daysAgo);
-      return d.toISOString().slice(0, 10);
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    };
+    const fmtTimestampIST = (iso) => {
+      if (!iso) return '';
+      const raw = String(iso).includes('T') ? String(iso) : String(iso).replace(' ', 'T');
+      const d = new Date(raw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19) + ' UTC';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
     };
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const badgeClass = (v) => ['supported','misleading_unadjusted','compliance_flag','contradicted'].includes(v) ? 'v-' + v : 'v-default';
@@ -410,8 +446,18 @@
       });
     });
 
-    async function postVerify(url, payload) {
+    let lastSubmissionKey = '';
+    async function postVerify(url, payload, btn) {
       const box = document.getElementById('submit-result');
+      const keyObj = Object.assign({}, payload);
+      delete keyObj.as_of_now;
+      const key = url + '::' + JSON.stringify(keyObj);
+      if (key === lastSubmissionKey) {
+        box.className = 'result-box';
+        box.textContent = 'Already verified this exact claim. Change a field to run a new check.';
+        return;
+      }
+      if (btn) btn.disabled = true;
       box.className = 'result-box';
       box.textContent = 'Running deterministic check...';
       try {
@@ -422,6 +468,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
+        lastSubmissionKey = key;
         const verdict = data.verdict || 'unknown';
         box.innerHTML =
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
@@ -438,6 +485,8 @@
       } catch (err) {
         box.className = 'result-box error';
         box.textContent = 'Error: ' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -447,11 +496,11 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('p_stmt').value,
         symbol: document.getElementById('p_symbol').value.trim().toUpperCase(),
-        exchange: document.getElementById('p_exchange').value,
+        exchange: document.getElementById('p_exchange').value || null,
         as_of_date: document.getElementById('p_date').value,
         claimed_close: document.getElementById('p_close').value,
-        as_of_now: fmtDate(0)
-      });
+        as_of_now: new Date().toISOString()
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
 
     document.getElementById('form-dividend').addEventListener('submit', (e) => {
@@ -460,10 +509,10 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('d_stmt').value,
         symbol: document.getElementById('d_symbol').value.trim().toUpperCase(),
-        exchange: document.getElementById('d_exchange').value,
+        exchange: document.getElementById('d_exchange').value || null,
         ex_date: document.getElementById('d_date').value,
         claimed_amount: document.getElementById('d_amount').value
-      });
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
 
     document.getElementById('form-lag').addEventListener('submit', (e) => {
@@ -472,9 +521,59 @@
         case_title: document.getElementById('case_title').value,
         statement: document.getElementById('l_stmt').value,
         reference_date: document.getElementById('l_ref').value,
-        as_of_now: fmtDate(0),
+        as_of_now: new Date().toISOString(),
         min_lag_days: Number(document.getElementById('l_days').value || 30)
-      });
+      }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
+    });
+
+    document.getElementById('form-bulk').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
+      const box = document.getElementById('submit-result');
+      const draftText = document.getElementById('b_text').value.trim();
+      const fileInput = document.getElementById('b_csv_file');
+      let csvText = '';
+      if (fileInput.files && fileInput.files[0]) {
+        csvText = await fileInput.files[0].text();
+      }
+      if (!draftText && !csvText.trim()) {
+        box.className = 'result-box error';
+        box.textContent = 'Paste a draft paragraph or upload a CSV file first.';
+        return;
+      }
+      if (btn) btn.disabled = true;
+      box.className = 'result-box';
+      box.textContent = 'Extracting and verifying claims...';
+      try {
+        const res = await fetch('/verify/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            case_title: document.getElementById('case_title').value,
+            draft_text: draftText || null,
+            csv_text: csvText.trim() || null,
+            is_educational: document.getElementById('b_edu').checked,
+            check_education_lag: document.getElementById('b_lag').checked,
+            as_of_now: new Date().toISOString()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
+        const notesHtml = (data.notes && data.notes.length)
+          ? '<div style="margin-top:6px;font-size:12px;color:var(--subtle);">' + data.notes.map(esc).join('<br>') + '</div>'
+          : '';
+        box.innerHTML =
+          '<strong>Bulk Check Complete:</strong> ' + esc(data.total_extracted) + ' claim(s) verified under Case #' + esc(data.case_id) + '.' + notesHtml;
+        if (data.case_id) {
+          document.getElementById('case_id_input').value = data.case_id;
+          await loadCase(data.case_id);
+        }
+      } catch (err) {
+        box.className = 'result-box error';
+        box.textContent = 'Error: ' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
     async function loadCase(caseId) {
@@ -514,7 +613,7 @@
           const rid = r.challenge_output_id ?? r.id ?? '';
           const cat = r.category || r.check_type || '';
           const stmt = r.statement || r.summary || r.rationale || r.message || 'Verification receipt #' + rid;
-          const created = r.created_at ? String(r.created_at).slice(0, 19).replace('T', ' ') + ' UTC' : '';
+          const created = fmtTimestampIST(r.created_at);
           return '<div class="receipt">' +
             '<div class="receipt-top">' +
               '<span class="badge ' + badgeClass(v) + '">' + esc(v) + '</span>' +

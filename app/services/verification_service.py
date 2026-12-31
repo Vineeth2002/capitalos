@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 
@@ -29,6 +29,38 @@ class VerificationResult:
     summary: str
     challenge_output_id: int
     evidence_ids: tuple[int, ...]
+    created_at: Optional[datetime] = None
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _fmt_dec(val: Decimal) -> str:
+    s = format(val.normalize(), "f")
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def _dedupe_actions_across_exchanges(
+    actions: list[CorporateAction], preferred_exchange: Optional[str] = None
+) -> list[CorporateAction]:
+    """Keep one canonical row per corporate action when dual-listed on NSE & BSE."""
+    pref = (preferred_exchange or "NSE").strip().upper()
+    rank = {"NSE": 1, "BSE": 2}
+    rank[pref] = 0
+    grouped: dict[tuple, list[CorporateAction]] = {}
+    for a in actions:
+        amt = _fmt_dec(Decimal(a.cash_amount)) if a.cash_amount is not None else None
+        ratio = None
+        if a.ratio_numerator and a.ratio_denominator:
+            ratio = _fmt_dec(Decimal(a.ratio_numerator) / Decimal(a.ratio_denominator))
+        key = (a.ex_date, a.action_type, ratio, amt)
+        grouped.setdefault(key, []).append(a)
+    result: list[CorporateAction] = []
+    for bucket in grouped.values():
+        bucket.sort(key=lambda x: (rank.get((x.exchange or "").upper(), 99), x.id))
+        result.append(bucket[0])
+    result.sort(key=lambda x: (x.ex_date, x.id))
+    return result
 
 
 def _resolve_security_id(db, claim: Claim, symbol: Optional[str], exchange: Optional[str]) -> Optional[int]:
@@ -184,6 +216,7 @@ def _record_challenge(
         summary=text,
         challenge_output_id=challenge.id,
         evidence_ids=tuple(evidence_ids),
+        created_at=getattr(challenge, "created_at", None),
     )
 
 
@@ -196,17 +229,19 @@ def verify_education_lag(
     min_lag_days: int = EDUCATION_LAG_DAYS,
 ) -> VerificationResult:
     now_dt = as_of_now or utc_now()
-    cutoff_dt = datetime.combine(reference_date, time.max)
-    age_days = (now_dt - cutoff_dt).total_seconds() / 86400.0
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    today_ist = now_dt.astimezone(IST).date()
+    age_days = (today_ist - reference_date).days
     if age_days < min_lag_days:
         text = (
             f"SEBI 30-day educational lag violation: reference date {reference_date.isoformat()} "
-            f"is {age_days:.1f} days old (requires >= {min_lag_days} days)."
+            f"is {age_days} days old (requires >= {min_lag_days} days)."
         )
         return _record_challenge(db, claim.research_case_id, claim.id, "compliance_flag:education_lag", text, [])
     text = (
         f"SEBI 30-day educational lag satisfied: reference date {reference_date.isoformat()} "
-        f"is {age_days:.1f} days old."
+        f"is {age_days} days old."
     )
     return _record_challenge(db, claim.research_case_id, claim.id, "supported:education_lag", text, [])
 
@@ -245,7 +280,10 @@ def verify_price_claim(
         return _record_challenge(db, claim.research_case_id, claim.id, "unverifiable:missing_fact", text, [])
 
     observed = Decimal(fact.value_numeric)
-    actions = list_active_corporate_actions(db, security_id)
+    actions = _dedupe_actions_across_exchanges(
+        list_active_corporate_actions(db, security_id, exchange=exchange),
+        preferred_exchange=exchange,
+    )
     factor = compute_price_adjustment_factor(actions, fact.as_of_date)
     adjusted = observed * factor
 
@@ -260,7 +298,7 @@ def verify_price_claim(
             claim.research_case_id,
             claim.id,
             "supported:eod_close",
-            f"Supported: {symbol} close on {fact.as_of_date} is {observed} (claimed {claimed_close}).",
+            f"Supported: {symbol} close on {fact.as_of_date} is {_fmt_dec(observed)} (claimed {_fmt_dec(claimed_close)}).",
             ev_ids,
         )
 
@@ -277,7 +315,7 @@ def verify_price_claim(
                 claim.research_case_id,
                 claim.id,
                 "misleading_unadjusted:corporate_action",
-                f"Misleading unadjusted: {symbol} raw close {observed} vs adjusted {adjusted} (factor {factor}).",
+                f"Misleading unadjusted: {symbol} raw close {_fmt_dec(observed)} vs adjusted {_fmt_dec(adjusted)} (factor {_fmt_dec(factor)}).",
                 ev_ids,
             )
 
@@ -291,7 +329,7 @@ def verify_price_claim(
         claim.research_case_id,
         claim.id,
         "contradicted:eod_close",
-        f"Contradicted: {symbol} observed close {observed} on {fact.as_of_date} vs claimed {claimed_close}.",
+        f"Contradicted: {symbol} observed close {_fmt_dec(observed)} on {fact.as_of_date} vs claimed {_fmt_dec(claimed_close)}.",
         ev_ids,
     )
 
@@ -311,11 +349,14 @@ def verify_dividend_claim(
         text = f"Unverifiable: no listing found for symbol={symbol!r}."
         return _record_challenge(db, claim.research_case_id, claim.id, "unverifiable:listing", text, [])
 
-    actions = [
-        a
-        for a in list_active_corporate_actions(db, security_id, exchange=exchange)
-        if a.action_type == "dividend" and a.ex_date == ex_date and a.cash_amount is not None
-    ]
+    actions = _dedupe_actions_across_exchanges(
+        [
+            a
+            for a in list_active_corporate_actions(db, security_id, exchange=exchange)
+            if a.action_type == "dividend" and a.ex_date == ex_date and a.cash_amount is not None
+        ],
+        preferred_exchange=exchange,
+    )
     if not actions:
         text = f"Unverifiable: no active dividend corporate action for {symbol} on {ex_date}."
         return _record_challenge(db, claim.research_case_id, claim.id, "unverifiable:corporate_action", text, [])
@@ -333,10 +374,10 @@ def verify_dividend_claim(
                 ev_ids.append(attached)
 
     if matched:
-        amounts = ", ".join(str(Decimal(a.cash_amount).normalize()) for a in matched)
+        amounts = ", ".join(_fmt_dec(Decimal(a.cash_amount)) for a in matched)
         text = f"Supported: {symbol} dividend on {ex_date} matches active filing ({amounts} INR)."
         return _record_challenge(db, claim.research_case_id, claim.id, "supported:dividend", text, ev_ids)
 
-    amounts = ", ".join(str(Decimal(a.cash_amount).normalize()) for a in actions)
-    text = f"Contradicted: {symbol} dividend on {ex_date} is {amounts} INR (claimed {claimed_amount})."
+    amounts = ", ".join(_fmt_dec(Decimal(a.cash_amount)) for a in actions)
+    text = f"Contradicted: {symbol} dividend on {ex_date} is {amounts} INR (claimed {_fmt_dec(claimed_amount)})."
     return _record_challenge(db, claim.research_case_id, claim.id, "contradicted:dividend", text, ev_ids)
