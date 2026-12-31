@@ -486,15 +486,15 @@
     <section class="card">
       <div class="card-title">
         <span>2. Compliance Sign-Off Report</span>
-        <span id="case-badge" style="font-size:12.5px;color:var(--subtle);font-weight:600;">Report #1</span>
+        <span id="case-badge" style="font-size:12.5px;color:var(--subtle);font-weight:600;">No report open</span>
       </div>
       <div class="card-sub">Every check is timestamped in IST and saved for your audit records.</div>
 
       <div id="verdict-banner" class="verdict-banner gray">
         <div class="dot"></div>
         <div>
-          <div id="banner-title" class="banner-title">Loading report...</div>
-          <div id="banner-sub" class="banner-sub">Checking saved verification results.</div>
+          <div id="banner-title" class="banner-title">Ready to check your draft</div>
+          <div id="banner-sub" class="banner-sub">Paste a post on the left (or click "Try Sample Draft") to generate a report.</div>
         </div>
       </div>
 
@@ -506,20 +506,20 @@
       </div>
 
       <div class="toolbar">
-        <div class="export-group">
+        <div id="export-group" class="export-group hidden">
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Print / Save PDF</button>
           <a id="btn-csv" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=csv" target="_blank">Download CSV</a>
           <a id="btn-json" class="btn btn-ghost" href="/verify/cases/1/export?format=json" target="_blank">JSON</a>
         </div>
         <div class="case-picker">
           <label for="case_id_input">Report #</label>
-          <input id="case_id_input" type="number" min="1" value="1" />
+          <input id="case_id_input" type="number" min="1" placeholder="ID" />
           <button type="button" id="load-case-btn" class="btn btn-secondary btn-sm">Open</button>
         </div>
       </div>
 
       <div id="receipt-list" class="receipt-list">
-        <div class="empty">Loading compliance report&hellip;</div>
+        <div class="empty">Your results will appear here, sorted with urgent issues first.</div>
       </div>
     </section>
   </main>
@@ -755,6 +755,7 @@
 
     async function loadCase(caseId) {
       document.getElementById('case-badge').textContent = 'Report #' + caseId;
+      document.getElementById('export-group').classList.remove('hidden');
       document.getElementById('btn-json').href = '/verify/cases/' + caseId + '/export?format=json';
       document.getElementById('btn-csv').href = '/verify/cases/' + caseId + '/export?format=csv';
       const listEl = document.getElementById('receipt-list');
@@ -792,6 +793,8 @@
         const rRes = await fetch('/verify/receipts?case_id=' + caseId + '&limit=50');
         const rData = rRes.ok ? await rRes.json() : [];
         const items = Array.isArray(rData) ? rData : (rData.items || rData.receipts || []);
+        const toneOrder = { red: 0, amber: 1, green: 2, gray: 3 };
+        items.sort((a, b) => (toneOrder[describeVerdict(a.verdict).tone] ?? 9) - (toneOrder[describeVerdict(b.verdict).tone] ?? 9));
 
         if (!items.length) {
           listEl.innerHTML = '<div class="empty">No checks recorded in this report yet.</div>';
@@ -800,7 +803,12 @@
 
         listEl.innerHTML = items.map((r) => {
           const info = describeVerdict(r.verdict);
-          const detail = r.summary || r.statement || 'Check recorded.';
+          const detail = String(r.summary || r.statement || 'Check recorded.')
+            .replace(/no eod_close fact on or before/gi, 'No closing price found on or before')
+            .replace(/eod_close/gi, 'closing price')
+            .replace(/no active dividend corporate action for/gi, 'No official dividend record found for')
+            .replace(/no listing found for symbol='([^']+)' exchange='([^']+)'/gi, "Stock '$1' was not found on $2")
+            .replace(/^(Unverifiable|Supported|Misleading unadjusted):\s*/i, '');
           const created = fmtTimestampIST(r.created_at);
           return '<div class="receipt r-' + info.tone + '">' +
             '<div class="receipt-top">' +
@@ -823,7 +831,7 @@
       loadCase(id);
     });
 
-    window.addEventListener('DOMContentLoaded', () => loadCase(1));
+    // Start blank; load a report only when the user runs a check or opens one.
   </script>
 </body>
 </html>
