@@ -3,6 +3,8 @@ $RepoDir = "C:\capitalos\backend"
 $Python  = Join-Path $RepoDir "venv\Scripts\python.exe"
 $LogFile = Join-Path $RepoDir "logs\daily_ingest.log"
 
+$env:DATABASE_URL = "sqlite:///C:/capitalos/backend/capitalos.db"
+
 Set-Location $RepoDir
 New-Item -ItemType Directory -Force -Path (Split-Path $LogFile) | Out-Null
 
