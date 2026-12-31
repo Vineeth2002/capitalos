@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Continue"
 $RepoDir = "C:\capitalos\backend"
 $Python  = Join-Path $RepoDir "venv\Scripts\python.exe"
 $LogFile = Join-Path $RepoDir "logs\daily_ingest.log"
