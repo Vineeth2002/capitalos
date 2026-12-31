@@ -45,7 +45,8 @@ def _dedupe_actions_across_exchanges(
 ) -> list[CorporateAction]:
     """Keep one canonical row per corporate action when dual-listed on NSE & BSE."""
     pref = (preferred_exchange or "NSE").strip().upper()
-    rank = {pref: 0, "NSE": 1, "BSE": 2}
+    rank = {"NSE": 1, "BSE": 2}
+    rank[pref] = 0
     grouped: dict[tuple, list[CorporateAction]] = {}
     for a in actions:
         amt = _fmt_dec(Decimal(a.cash_amount)) if a.cash_amount is not None else None
