@@ -3,48 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CapitalOS — Pre-Publish Compliance Verifier</title>
+  <title>CapitalOS &mdash; Pre-Publish Compliance QA</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --surface: #ffffff;
+      --bg: #f4f6f9;
+      --card: #ffffff;
       --border: #e2e8f0;
       --text: #0f172a;
       --muted: #475569;
       --subtle: #64748b;
-      --primary: #0f172a;
-      --primary-hover: #1e293b;
-      --accent: #2563eb;
-      --green-bg: #ecfdf5; --green-fg: #065f46; --green-bd: #a7f3d0;
-      --amber-bg: #fffbeb; --amber-fg: #92400e; --amber-bd: #fde68a;
-      --red-bg: #fff1f2; --red-fg: #9f1239; --red-bd: #fecdd3;
-      --slate-bg: #f1f5f9; --slate-fg: #334155; --slate-bd: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --green-bg: #ecfdf5; --green-fg: #065f46; --green-bd: #a7f3d0; --green-dot: #10b981;
+      --amber-bg: #fffbeb; --amber-fg: #92400e; --amber-bd: #fde68a; --amber-dot: #f59e0b;
+      --red-bg: #fef2f2; --red-fg: #991b1b; --red-bd: #fecaca; --red-dot: #ef4444;
+      --gray-bg: #f8fafc; --gray-fg: #334155; --gray-bd: #cbd5e1;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      font-size: 14px;
     }
     header {
-      background: var(--primary);
-      color: #fff;
-      padding: 16px 24px;
-      border-bottom: 1px solid #1e293b;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 24px;
     }
     .header-inner {
       max-width: 1200px;
       margin: 0 auto;
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
     .brand span {
       font-size: 11px;
       font-weight: 600;
@@ -54,186 +52,265 @@
       color: #93c5fd;
       padding: 3px 8px;
       border-radius: 999px;
-      border: 1px solid #334155;
     }
-    .header-links { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #cbd5e1; }
+    .header-links { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: #cbd5e1; }
     .header-links a {
-      color: #fff;
+      color: #e2e8f0;
       text-decoration: none;
-      background: #1e293b;
-      padding: 6px 12px;
-      border-radius: 6px;
       border: 1px solid #334155;
-      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
     }
-    .header-links a:hover { background: #334155; }
+    .header-links a:hover { background: #1e293b; }
+
     .trust-bar {
       background: #eff6ff;
-      border-bottom: 1px solid #dbeafe;
+      border-bottom: 1px solid #bfdbfe;
       color: #1e3a8a;
       font-size: 12.5px;
       padding: 9px 24px;
     }
     .trust-bar-inner { max-width: 1200px; margin: 0 auto; }
+
     main {
       max-width: 1200px;
       margin: 24px auto;
-      padding: 0 24px 48px;
+      padding: 0 24px 40px;
       display: grid;
       grid-template-columns: 1fr 1.15fr;
       gap: 24px;
       align-items: start;
     }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    @media (max-width: 920px) {
+      main { grid-template-columns: 1fr; }
+    }
+
     .card {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
+      border-radius: 12px;
+      padding: 22px;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .card-title {
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
-      margin-bottom: 4px;
+      margin: 0 0 4px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+      gap: 10px;
     }
-    .card-sub { font-size: 12.5px; color: var(--subtle); margin-bottom: 16px; }
+    .card-sub { font-size: 13px; color: var(--subtle); margin-bottom: 16px; }
+
     .tabs {
-      display: flex;
-      gap: 6px;
-      background: var(--slate-bg);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #f1f5f9;
       padding: 4px;
       border-radius: 8px;
+      gap: 4px;
       margin-bottom: 16px;
     }
     .tab {
-      flex: 1;
-      border: none;
+      border: 0;
       background: transparent;
-      padding: 8px 10px;
-      font-size: 12.5px;
+      padding: 8px 6px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--muted);
       border-radius: 6px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .tab.active {
-      background: var(--surface);
+      background: #ffffff;
       color: var(--text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
     }
-    .field { margin-bottom: 12px; }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--text);
+      background: #ffffff;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    label {
-      display: block;
+    .hint { font-size: 11.5px; color: var(--subtle); margin-top: 4px; }
+    .link-btn {
+      background: none;
+      border: 0;
+      color: var(--primary);
       font-size: 12px;
       font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 10px;
+      cursor: pointer;
     }
-    input, textarea, select {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: inherit;
-      font-size: 13.5px;
-      color: var(--text);
-      background: #fff;
-    }
-    input:focus, textarea:focus, select:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-    }
-    textarea { resize: vertical; min-height: 64px; }
+    .check-row input { width: auto; margin: 0; }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 9px 14px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid transparent;
-      text-decoration: none;
-    }
-    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 4px; }
-    .btn-primary:hover { background: #1d4ed8; }
-    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
-    .btn-secondary:hover { background: var(--slate-bg); }
-    .btn-sm { padding: 6px 11px; font-size: 12px; }
-    .hidden { display: none; }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .v-supported { background: var(--green-bg); color: var(--green-fg); border-color: var(--green-bd); }
-    .v-misleading_unadjusted { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bd); }
-    .v-compliance_flag, .v-contradicted { background: var(--red-bg); color: var(--red-fg); border-color: var(--red-bd); }
-    .v-default { background: var(--slate-bg); color: var(--slate-fg); border-color: var(--slate-bd); }
-    .result-box {
-      margin-top: 14px;
-      padding: 12px;
+      padding: 10px 16px;
       border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      font-size: 12.5px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
     }
-    .result-box.error { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-fg); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-    .case-bar { display: flex; gap: 8px; margin-bottom: 16px; }
-    .case-bar input { width: 110px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #ffffff; width: 100%; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #ffffff; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: #f8fafc; }
+    .btn-sm { padding: 7px 12px; font-size: 12.5px; }
+    .btn-ghost { background: transparent; color: var(--subtle); font-size: 12px; padding: 6px 8px; }
+    .btn-ghost:hover { color: var(--text); }
+
+    .hidden { display: none !important; }
+    .status-msg {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .status-msg.error { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-fg); }
+
+    /* Traffic Light Banner */
+    .verdict-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .verdict-banner.red { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-fg); }
+    .verdict-banner.amber { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber-fg); }
+    .verdict-banner.green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green-fg); }
+    .verdict-banner.gray { background: var(--gray-bg); border-color: var(--gray-bd); color: var(--gray-fg); }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .red .dot { background: var(--red-dot); }
+    .amber .dot { background: var(--amber-dot); }
+    .green .dot { background: var(--green-dot); }
+    .gray .dot { background: #94a3b8; }
+    .banner-title { font-size: 15px; font-weight: 700; }
+    .banner-sub { font-size: 12.5px; opacity: 0.9; }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 10px;
       margin-bottom: 16px;
     }
-    @media (max-width: 550px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
     .kpi {
-      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
+      text-align: center;
     }
     .kpi-val { font-size: 20px; font-weight: 700; line-height: 1.2; }
-    .kpi-lbl { font-size: 11px; color: var(--subtle); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
-    .export-bar {
+    .kpi-lbl { font-size: 11px; font-weight: 600; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
+
+    .toolbar {
       display: flex;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
       margin-bottom: 16px;
-      padding-bottom: 16px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
+    .export-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .case-picker { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--subtle); }
+    .case-picker input {
+      width: 68px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12.5px;
+    }
+
     .receipt-list { display: flex; flex-direction: column; gap: 10px; }
     .receipt {
       border: 1px solid var(--border);
+      border-left: 4px solid #cbd5e1;
       border-radius: 8px;
       padding: 12px 14px;
-      background: #fff;
+      background: #ffffff;
     }
+    .receipt.r-red { border-left-color: var(--red-dot); }
+    .receipt.r-amber { border-left-color: var(--amber-dot); }
+    .receipt.r-green { border-left-color: var(--green-dot); }
     .receipt-top {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
       margin-bottom: 6px;
+      flex-wrap: wrap;
     }
-    .receipt-meta { font-size: 11.5px; color: var(--subtle); display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+    .b-red { background: var(--red-bg); color: var(--red-fg); border: 1px solid var(--red-bd); }
+    .b-amber { background: var(--amber-bg); color: var(--amber-fg); border: 1px solid var(--amber-bd); }
+    .b-green { background: var(--green-bg); color: var(--green-fg); border: 1px solid var(--green-bd); }
+    .b-gray { background: var(--gray-bg); color: var(--gray-fg); border: 1px solid var(--gray-bd); }
+    .receipt-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+    .receipt-body { font-size: 13px; color: var(--muted); }
+    .receipt-action {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text);
+      background: #f8fafc;
+      padding: 6px 9px;
+      border-radius: 6px;
+    }
+    .receipt-meta { font-size: 11px; color: var(--subtle); margin-top: 6px; }
     .empty {
       text-align: center;
       padding: 28px 16px;
@@ -241,6 +318,13 @@
       border: 1px dashed var(--border);
       border-radius: 8px;
       font-size: 13px;
+    }
+
+    @media print {
+      header, .trust-bar, .left-panel, .toolbar { display: none !important; }
+      body { background: #ffffff; }
+      main { display: block; margin: 0; padding: 0; }
+      .card { border: 0; box-shadow: none; padding: 0; }
     }
   </style>
 </head>
@@ -252,95 +336,135 @@
         <span>Pre-Publish Compliance QA</span>
       </div>
       <div class="header-links">
-        <span>SEBI 30-Day Lag &bull; Local Engine</span>
-        <a href="/docs" target="_blank">API Docs &rarr;</a>
+        <span>NSE / BSE Verified &bull; Runs Locally</span>
+        <a href="/docs" target="_blank">API Docs</a>
       </div>
     </div>
   </header>
 
   <div class="trust-bar">
     <div class="trust-bar-inner">
-      <strong>Scope &amp; Privacy:</strong> Deterministic checks against structured exchange filings&mdash;no LLM guessing. Drafts stay local and are not used for training. Does not replace SEBI&rsquo;s PaRRVA for official past-return certification.
+      <strong>Privacy &amp; Scope:</strong> Checks are 100% rule-based against official NSE/BSE exchange filings&mdash;no AI guessing. Your drafts stay on this device. Does not replace SEBI&rsquo;s PaRRVA for official past-return certification.
     </div>
   </div>
 
   <main>
-    <section class="card">
-      <div class="card-title">Run Verification Check</div>
-      <div class="card-sub">Validate a draft claim and append a timestamped audit receipt.</div>
-
-      <div class="tabs">
-        <button type="button" class="tab active" data-tab="price">Price / Split</button>
-        <button type="button" class="tab" data-tab="dividend">Dividend</button>
-        <button type="button" class="tab" data-tab="lag">30-Day Edu Lag</button>
-        <button type="button" class="tab" data-tab="bulk">Bulk Draft / CSV</button>
-      </div>
+    <!-- LEFT: INPUT PANEL -->
+    <section class="card left-panel">
+      <div class="card-title">1. Check Your Content</div>
+      <div class="card-sub">Paste a draft post, upload a sheet, or test a single number before publishing.</div>
 
       <div class="field">
-        <label for="case_title">Research / Content Case Title</label>
-        <input id="case_title" value="Demo Pre-Publish Compliance Bundle" />
+        <label for="case_title">Document / Post Name</label>
+        <input id="case_title" value="Market Update Draft" placeholder="e.g. Dec 31 Newsletter" />
       </div>
 
-      <form id="form-price" class="verify-form">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="bulk">Paste Draft</button>
+        <button type="button" class="tab" data-tab="price">Single Price</button>
+        <button type="button" class="tab" data-tab="dividend">Dividend</button>
+        <button type="button" class="tab" data-tab="lag">30-Day Rule</button>
+      </div>
+
+      <!-- TAB 1: BULK DRAFT / CSV (DEFAULT) -->
+      <form id="form-bulk" class="verify-form">
+        <div class="field">
+          <label for="b_text">
+            <span>Paste Tweet, Script, or Newsletter</span>
+            <button type="button" id="load-sample-btn" class="link-btn">Try Sample Draft</button>
+          </label>
+          <textarea id="b_text" rows="5" placeholder="Example: On 2026-12-30, IOC declared a dividend of Rs. 3. Also review TCS close at Rs. 4100 on 2026-12-24."></textarea>
+          <div class="hint">Include the ticker (e.g. TCS), amount (Rs. / &#8377; / INR), and date (YYYY-MM-DD or DD/MM/YYYY).</div>
+        </div>
+        <div class="field">
+          <label for="b_csv_file">Or Upload CSV File (optional)</label>
+          <input id="b_csv_file" type="file" accept=".csv,.txt" />
+          <div class="hint">Columns: type, symbol, exchange, date, value, statement</div>
+        </div>
+        <label class="check-row">
+          <input id="b_edu" type="checkbox" checked />
+          <span>Educational content (enforce SEBI 30-day lag rule)</span>
+        </label>
+        <label class="check-row">
+          <input id="b_lag" type="checkbox" checked />
+          <span>Also check any standalone dates for the 30-day rule</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Check Draft for Compliance</button>
+      </form>
+
+      <!-- TAB 2: SINGLE PRICE -->
+      <form id="form-price" class="verify-form hidden">
         <div class="row-2">
           <div class="field">
-            <label for="p_symbol">Symbol</label>
-            <input id="p_symbol" value="STYLAMIND" required />
+            <label for="p_symbol">Stock Ticker</label>
+            <input id="p_symbol" value="TCS" required />
           </div>
           <div class="field">
             <label for="p_exchange">Exchange</label>
-            <select id="p_exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option></select>
+            <select id="p_exchange">
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+            </select>
           </div>
         </div>
         <div class="row-2">
           <div class="field">
-            <label for="p_date">Price As-Of Date</label>
+            <label for="p_date">Price Date</label>
             <input id="p_date" type="date" required />
           </div>
           <div class="field">
-            <label for="p_close">Claimed Close (INR)</label>
-            <input id="p_close" type="number" step="0.01" value="200.00" required />
+            <label for="p_close">Price You Mentioned (&#8377;)</label>
+            <input id="p_close" type="number" step="0.01" value="4100" required />
           </div>
         </div>
         <div class="field">
-          <label for="p_stmt">Draft Statement</label>
-          <textarea id="p_stmt" required>STYLAMIND traded at INR 200 before the 5:1 split (unadjusted)</textarea>
+          <label for="p_stmt">Line from Your Draft</label>
+          <textarea id="p_stmt" rows="2" required>TCS closed at Rs. 4100</textarea>
         </div>
-        <button type="submit" class="btn btn-primary">Verify EOD Price</button>
+        <label class="check-row">
+          <input id="p_edu" type="checkbox" checked />
+          <span>Educational content (enforce SEBI 30-day lag rule)</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Check Stock Price</button>
       </form>
 
+      <!-- TAB 3: DIVIDEND -->
       <form id="form-dividend" class="verify-form hidden">
         <div class="row-2">
           <div class="field">
-            <label for="d_symbol">Symbol</label>
+            <label for="d_symbol">Stock Ticker</label>
             <input id="d_symbol" value="IOC" required />
           </div>
           <div class="field">
             <label for="d_exchange">Exchange</label>
-            <select id="d_exchange"><option value="NSE">NSE</option><option value="BSE">BSE</option></select>
+            <select id="d_exchange">
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+            </select>
           </div>
         </div>
         <div class="row-2">
           <div class="field">
-            <label for="d_date">Ex-Date</label>
+            <label for="d_date">Ex-Dividend Date</label>
             <input id="d_date" type="date" required />
           </div>
           <div class="field">
-            <label for="d_amount">Claimed Dividend (INR)</label>
-            <input id="d_amount" type="number" step="0.01" value="3.00" required />
+            <label for="d_amount">Dividend Amount (&#8377;)</label>
+            <input id="d_amount" type="number" step="0.01" value="3" required />
           </div>
         </div>
         <div class="field">
-          <label for="d_stmt">Draft Statement</label>
-          <textarea id="d_stmt" required>IOC paid Rs 3 interim dividend</textarea>
+          <label for="d_stmt">Line from Your Draft</label>
+          <textarea id="d_stmt" rows="2" required>IOC declared a dividend of Rs. 3</textarea>
         </div>
-        <button type="submit" class="btn btn-primary">Verify Dividend Filing</button>
+        <button type="submit" class="btn btn-primary">Check Dividend</button>
       </form>
 
+      <!-- TAB 4: 30-DAY RULE -->
       <form id="form-lag" class="verify-form hidden">
         <div class="row-2">
           <div class="field">
-            <label for="l_ref">Data Reference Date</label>
+            <label for="l_ref">Date Shown in Chart / Post</label>
             <input id="l_ref" type="date" required />
           </div>
           <div class="field">
@@ -349,61 +473,53 @@
           </div>
         </div>
         <div class="field">
-          <label for="l_stmt">Draft Statement</label>
-          <textarea id="l_stmt" required>Educational chart referencing price data from 10 days ago</textarea>
+          <label for="l_stmt">Line from Your Draft</label>
+          <textarea id="l_stmt" rows="2" required>Educational chart referencing recent price data</textarea>
         </div>
-        <button type="submit" class="btn btn-primary">Check SEBI 30-Day Lag</button>
+        <button type="submit" class="btn btn-primary">Check 30-Day Rule</button>
       </form>
 
-      <form id="form-bulk" class="verify-form hidden">
-        <div class="field">
-          <label for="b_text">Paste Draft Paragraph / Tweet (optional)</label>
-          <textarea id="b_text" rows="5" placeholder="Example: On 2026-12-30, IOC declared a dividend of Rs. 3. Also review TCS close at Rs. 4100 on 2026-12-24."></textarea>
-        </div>
-        <div class="field">
-          <label for="b_csv_file">Or Upload CSV (optional &mdash; columns: type,symbol,exchange,date,value,statement)</label>
-          <input id="b_csv_file" type="file" accept=".csv,.txt" />
-        </div>
-        <div class="field" style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
-          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400;">
-            <input id="b_edu" type="checkbox" checked style="width:auto;" /> Educational (enforce 30-day lag)
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400;">
-            <input id="b_lag" type="checkbox" checked style="width:auto;" /> Check standalone dates for lag
-          </label>
-        </div>
-        <button type="submit" class="btn btn-primary">Extract &amp; Verify All Claims</button>
-      </form>
-
-      <div id="submit-result" class="result-box hidden"></div>
+      <div id="submit-result" class="status-msg hidden"></div>
     </section>
 
+    <!-- RIGHT: COMPLIANCE REPORT -->
     <section class="card">
       <div class="card-title">
-        <span>Audit Case &amp; Receipts</span>
-        <span id="case-badge" class="mono" style="color: var(--subtle);">Case #1</span>
+        <span>2. Compliance Sign-Off Report</span>
+        <span id="case-badge" style="font-size:12.5px;color:var(--subtle);font-weight:600;">Report #1</span>
       </div>
-      <div class="card-sub">Inspect deterministic verdicts and export sign-off bundles.</div>
+      <div class="card-sub">Every check is timestamped in IST and saved for your audit records.</div>
 
-      <div class="case-bar">
-        <input id="case_id_input" type="number" min="1" value="1" aria-label="Case ID" />
-        <button type="button" id="load-case-btn" class="btn btn-secondary btn-sm">Load Case</button>
+      <div id="verdict-banner" class="verdict-banner gray">
+        <div class="dot"></div>
+        <div>
+          <div id="banner-title" class="banner-title">Loading report...</div>
+          <div id="banner-sub" class="banner-sub">Checking saved verification results.</div>
+        </div>
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-val" id="k-total">&ndash;</div><div class="kpi-lbl">Total</div></div>
-        <div class="kpi"><div class="kpi-val" id="k-supported" style="color: var(--green-fg);">&ndash;</div><div class="kpi-lbl">Supported</div></div>
-        <div class="kpi"><div class="kpi-val" id="k-warn" style="color: var(--amber-fg);">&ndash;</div><div class="kpi-lbl">Unadjusted</div></div>
-        <div class="kpi"><div class="kpi-val" id="k-flags" style="color: var(--red-fg);">&ndash;</div><div class="kpi-lbl">SEBI Flags</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-total">&ndash;</div><div class="kpi-lbl">Total Checked</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-blocked" style="color:var(--red-fg);">&ndash;</div><div class="kpi-lbl">Fix Required</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-review" style="color:var(--amber-fg);">&ndash;</div><div class="kpi-lbl">Review</div></div>
+        <div class="kpi"><div class="kpi-val" id="k-ok" style="color:var(--green-fg);">&ndash;</div><div class="kpi-lbl">Verified</div></div>
       </div>
 
-      <div class="export-bar">
-        <a id="btn-json" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=json" target="_blank">Download JSON Audit Bundle</a>
-        <a id="btn-csv" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=csv" target="_blank">Download CSV Log</a>
+      <div class="toolbar">
+        <div class="export-group">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Print / Save PDF</button>
+          <a id="btn-csv" class="btn btn-secondary btn-sm" href="/verify/cases/1/export?format=csv" target="_blank">Download CSV</a>
+          <a id="btn-json" class="btn btn-ghost" href="/verify/cases/1/export?format=json" target="_blank">JSON</a>
+        </div>
+        <div class="case-picker">
+          <label for="case_id_input">Report #</label>
+          <input id="case_id_input" type="number" min="1" value="1" />
+          <button type="button" id="load-case-btn" class="btn btn-secondary btn-sm">Open</button>
+        </div>
       </div>
 
       <div id="receipt-list" class="receipt-list">
-        <div class="empty">Loading case receipts&hellip;</div>
+        <div class="empty">Loading compliance report&hellip;</div>
       </div>
     </section>
   </main>
@@ -414,11 +530,12 @@
       d.setDate(d.getDate() - daysAgo);
       return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
     };
+
     const fmtTimestampIST = (iso) => {
       if (!iso) return '';
       const raw = String(iso).includes('T') ? String(iso) : String(iso).replace(' ', 'T');
       const d = new Date(raw.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + 'Z');
-      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19) + ' UTC';
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19);
       return d.toLocaleString('en-IN', {
         timeZone: 'Asia/Kolkata',
         day: '2-digit',
@@ -429,13 +546,64 @@
         hour12: true
       }) + ' IST';
     };
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const badgeClass = (v) => ['supported','misleading_unadjusted','compliance_flag','contradicted'].includes(v) ? 'v-' + v : 'v-default';
 
-    document.getElementById('p_date').value = fmtDate(45);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    const describeVerdict = (v) => {
+      switch (v) {
+        case 'compliance_flag':
+          return {
+            tone: 'red',
+            badge: 'BLOCKED',
+            title: 'SEBI 30-Day Rule Violation',
+            action: 'What to do: Replace with a price date at least 30 days old before publishing.'
+          };
+        case 'contradicted':
+          return {
+            tone: 'red',
+            badge: 'WRONG NUMBER',
+            title: 'Does Not Match Exchange Filing',
+            action: 'What to do: Update the figure in your draft to match the official closing price or dividend.'
+          };
+        case 'misleading_unadjusted':
+          return {
+            tone: 'amber',
+            badge: 'WARNING',
+            title: 'Split or Bonus Not Adjusted',
+            action: 'What to do: Use the adjusted price or clearly state that this figure is pre-split.'
+          };
+        case 'unverifiable':
+          return {
+            tone: 'amber',
+            badge: 'MANUAL CHECK',
+            title: 'No Matching Filing Found',
+            action: 'What to do: Verify this ticker, exchange, or date directly on NSE/BSE (data may not be imported yet).'
+          };
+        case 'supported':
+          return {
+            tone: 'green',
+            badge: 'VERIFIED',
+            title: 'Matches Official Exchange Filing',
+            action: ''
+          };
+        default:
+          return {
+            tone: 'gray',
+            badge: String(v || 'INFO').toUpperCase(),
+            title: 'Check Recorded',
+            action: ''
+          };
+      }
+    };
+
+    // Set sensible default dates in IST
+    document.getElementById('p_date').value = fmtDate(10);
     document.getElementById('d_date').value = fmtDate(35);
     document.getElementById('l_ref').value = fmtDate(10);
 
+    // Tab switching
     document.querySelectorAll('.tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
@@ -446,6 +614,15 @@
       });
     });
 
+    // Sample draft helper
+    document.getElementById('load-sample-btn').addEventListener('click', () => {
+      document.getElementById('case_title').value = 'Sample Compliance Check (' + fmtDate(0) + ')';
+      document.getElementById('b_text').value =
+        'On 2026-12-30, IOC declared a dividend of Rs. 3.\n' +
+        'Educational chart referencing price data from ' + fmtDate(10) + '.\n' +
+        'Old educational example from ' + fmtDate(45) + '.';
+    });
+
     let lastSubmissionKey = '';
     async function postVerify(url, payload, btn) {
       const box = document.getElementById('submit-result');
@@ -453,13 +630,13 @@
       delete keyObj.as_of_now;
       const key = url + '::' + JSON.stringify(keyObj);
       if (key === lastSubmissionKey) {
-        box.className = 'result-box';
-        box.textContent = 'Already verified this exact claim. Change a field to run a new check.';
+        box.className = 'status-msg';
+        box.textContent = 'Already checked this exact entry. Change a field to run a new check.';
         return;
       }
       if (btn) btn.disabled = true;
-      box.className = 'result-box';
-      box.textContent = 'Running deterministic check...';
+      box.className = 'status-msg';
+      box.textContent = 'Checking against exchange filings...';
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -469,21 +646,14 @@
         const data = await res.json();
         if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
         lastSubmissionKey = key;
-        const verdict = data.verdict || 'unknown';
-        box.innerHTML =
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-            '<strong>Receipt Recorded</strong>' +
-            '<span class="badge ' + badgeClass(verdict) + '">' + esc(verdict) + '</span>' +
-          '</div>' +
-          '<div class="mono">case_id=' + esc(data.case_id) +
-          (data.challenge_output_id ? ' &bull; receipt_id=' + esc(data.challenge_output_id) : '') +
-          '</div>';
+        const info = describeVerdict(data.verdict);
+        box.innerHTML = '<strong>Result:</strong> ' + esc(info.badge) + ' &mdash; added to Report #' + esc(data.case_id) + '.';
         if (data.case_id) {
           document.getElementById('case_id_input').value = data.case_id;
           await loadCase(data.case_id);
         }
       } catch (err) {
-        box.className = 'result-box error';
+        box.className = 'status-msg error';
         box.textContent = 'Error: ' + err.message;
       } finally {
         if (btn) btn.disabled = false;
@@ -499,6 +669,7 @@
         exchange: document.getElementById('p_exchange').value || null,
         as_of_date: document.getElementById('p_date').value,
         claimed_close: document.getElementById('p_close').value,
+        is_educational: document.getElementById('p_edu').checked,
         as_of_now: new Date().toISOString()
       }, e.submitter || e.currentTarget.querySelector('button[type="submit"]'));
     });
@@ -537,13 +708,13 @@
         csvText = await fileInput.files[0].text();
       }
       if (!draftText && !csvText.trim()) {
-        box.className = 'result-box error';
-        box.textContent = 'Paste a draft paragraph or upload a CSV file first.';
+        box.className = 'status-msg error';
+        box.textContent = 'Paste a draft or upload a CSV file first.';
         return;
       }
       if (btn) btn.disabled = true;
-      box.className = 'result-box';
-      box.textContent = 'Extracting and verifying claims...';
+      box.className = 'status-msg';
+      box.textContent = 'Scanning draft and checking exchange filings...';
       try {
         const res = await fetch('/verify/bulk', {
           method: 'POST',
@@ -562,22 +733,28 @@
         const notesHtml = (data.notes && data.notes.length)
           ? '<div style="margin-top:6px;font-size:12px;color:var(--subtle);">' + data.notes.map(esc).join('<br>') + '</div>'
           : '';
-        box.innerHTML =
-          '<strong>Bulk Check Complete:</strong> ' + esc(data.total_extracted) + ' claim(s) verified under Case #' + esc(data.case_id) + '.' + notesHtml;
+        box.innerHTML = '<strong>Done:</strong> Checked ' + esc(data.total_extracted) + ' claim(s) in Report #' + esc(data.case_id) + '.' + notesHtml;
         if (data.case_id) {
           document.getElementById('case_id_input').value = data.case_id;
           await loadCase(data.case_id);
         }
       } catch (err) {
-        box.className = 'result-box error';
+        box.className = 'status-msg error';
         box.textContent = 'Error: ' + err.message;
       } finally {
         if (btn) btn.disabled = false;
       }
     });
 
+    function setBanner(tone, title, sub) {
+      const el = document.getElementById('verdict-banner');
+      el.className = 'verdict-banner ' + tone;
+      document.getElementById('banner-title').textContent = title;
+      document.getElementById('banner-sub').textContent = sub;
+    }
+
     async function loadCase(caseId) {
-      document.getElementById('case-badge').textContent = 'Case #' + caseId;
+      document.getElementById('case-badge').textContent = 'Report #' + caseId;
       document.getElementById('btn-json').href = '/verify/cases/' + caseId + '/export?format=json';
       document.getElementById('btn-csv').href = '/verify/cases/' + caseId + '/export?format=csv';
       const listEl = document.getElementById('receipt-list');
@@ -585,49 +762,59 @@
       try {
         const sRes = await fetch('/verify/cases/' + caseId + '/summary');
         if (!sRes.ok) {
-          ['k-total','k-supported','k-warn','k-flags'].forEach((id) => document.getElementById(id).textContent = '0');
-          listEl.innerHTML = '<div class="empty">No receipts found for Case #' + esc(caseId) + '. Run a check on the left or load a seeded case.</div>';
+          ['k-total', 'k-blocked', 'k-review', 'k-ok'].forEach((id) => document.getElementById(id).textContent = '0');
+          setBanner('gray', 'No report found yet', 'Run a check on the left to generate Report #' + caseId + '.');
+          listEl.innerHTML = '<div class="empty">No checks recorded for Report #' + esc(caseId) + ' yet.</div>';
           return;
         }
         const summary = await sRes.json();
         const vc = summary.verdict_counts || {};
-        document.getElementById('k-total').textContent = summary.total_receipts ?? 0;
-        document.getElementById('k-supported').textContent = vc.supported ?? 0;
-        document.getElementById('k-warn').textContent = vc.misleading_unadjusted ?? 0;
-        document.getElementById('k-flags').textContent = summary.compliance_flag_count ?? vc.compliance_flag ?? 0;
+        const total = summary.total_receipts ?? 0;
+        const blocked = (vc.compliance_flag ?? 0) + (vc.contradicted ?? 0);
+        const ok = vc.supported ?? 0;
+        const review = Math.max(0, total - blocked - ok);
+
+        document.getElementById('k-total').textContent = total;
+        document.getElementById('k-blocked').textContent = blocked;
+        document.getElementById('k-review').textContent = review;
+        document.getElementById('k-ok').textContent = ok;
+
+        if (total === 0) {
+          setBanner('gray', 'No checks run yet', 'Paste a draft on the left to check it before publishing.');
+        } else if (blocked > 0) {
+          setBanner('red', 'Do Not Publish \u2014 ' + blocked + ' issue(s) to fix', 'Resolve the red items below before sharing this content.');
+        } else if (review > 0) {
+          setBanner('amber', 'Review Needed \u2014 ' + review + ' item(s) to check', 'No hard violations, but some items need a quick manual look.');
+        } else {
+          setBanner('green', 'Ready to Publish', 'All ' + ok + ' claim(s) matched official exchange rules and filings.');
+        }
 
         const rRes = await fetch('/verify/receipts?case_id=' + caseId + '&limit=50');
         const rData = rRes.ok ? await rRes.json() : [];
         const items = Array.isArray(rData) ? rData : (rData.items || rData.receipts || []);
 
         if (!items.length) {
-          const cats = Object.entries(summary.category_counts || {});
-          listEl.innerHTML = cats.length
-            ? cats.map(([k, v]) => '<div class="receipt"><span class="mono">' + esc(k) + '</span>: <strong>' + esc(v) + '</strong></div>').join('')
-            : '<div class="empty">No receipts recorded in this case yet.</div>';
+          listEl.innerHTML = '<div class="empty">No checks recorded in this report yet.</div>';
           return;
         }
 
         listEl.innerHTML = items.map((r) => {
-          const v = r.verdict || 'unknown';
-          const rid = r.challenge_output_id ?? r.id ?? '';
-          const cat = r.category || r.check_type || '';
-          const stmt = r.statement || r.summary || r.rationale || r.message || 'Verification receipt #' + rid;
+          const info = describeVerdict(r.verdict);
+          const detail = r.summary || r.statement || 'Check recorded.';
           const created = fmtTimestampIST(r.created_at);
-          return '<div class="receipt">' +
+          return '<div class="receipt r-' + info.tone + '">' +
             '<div class="receipt-top">' +
-              '<span class="badge ' + badgeClass(v) + '">' + esc(v) + '</span>' +
-              '<span class="mono" style="color:var(--subtle);">' + esc(cat || 'Receipt #' + rid) + '</span>' +
+              '<span class="badge b-' + info.tone + '">' + esc(info.badge) + '</span>' +
+              (created ? '<span style="font-size:11.5px;color:var(--subtle);">' + esc(created) + '</span>' : '') +
             '</div>' +
-            '<div style="font-size:13px;color:var(--text);">' + esc(stmt) + '</div>' +
-            '<div class="receipt-meta mono">' +
-              (rid ? '<span>ID: ' + esc(rid) + '</span>' : '') +
-              (created ? '<span>' + esc(created) + '</span>' : '') +
-            '</div>' +
+            '<div class="receipt-title">' + esc(info.title) + '</div>' +
+            '<div class="receipt-body">' + esc(detail) + '</div>' +
+            (info.action ? '<div class="receipt-action">' + esc(info.action) + '</div>' : '') +
           '</div>';
         }).join('');
       } catch (err) {
-        listEl.innerHTML = '<div class="empty">Could not load case: ' + esc(err.message) + '</div>';
+        setBanner('red', 'Could not load report', err.message);
+        listEl.innerHTML = '<div class="empty">Error loading report: ' + esc(err.message) + '</div>';
       }
     }
 
