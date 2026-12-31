@@ -5,6 +5,7 @@ from typing import Optional
 import csv
 import io
 import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
@@ -15,6 +16,7 @@ from app.db.session import SessionLocal
 from app.models.challenge_output import ChallengeOutput, ChallengeOutputClaim
 from app.models.claim import Claim
 from app.models.claim_evidence import ClaimEvidence
+from app.models.listing import Listing
 from app.models.research_case import ResearchCase
 from app.services.verification_service import (
     verify_dividend_claim,
@@ -497,4 +499,164 @@ def export_case_verification_bundle(
         headers={
             "Content-Disposition": f'attachment; filename="case_{case_id}_compliance.json"'
         },
+    )
+
+
+class BulkDraftVerifyRequest(BaseModel):
+    case_title: str = Field(default="Bulk Compliance Audit", min_length=1)
+    draft_text: Optional[str] = None
+    csv_text: Optional[str] = None
+    is_educational: bool = True
+    check_education_lag: bool = True
+    min_lag_days: int = Field(default=30, ge=0)
+    as_of_now: Optional[datetime] = None
+
+
+class BulkDraftVerifyResponse(BaseModel):
+    case_id: int
+    total_extracted: int
+    receipts: list[VerificationReceiptResponse]
+    notes: list[str]
+
+
+_DATE_PATTERNS = [
+    (re.compile(r"\b(\d{4}-\d{2}-\d{2})\b"), "%Y-%m-%d"),
+    (re.compile(r"\b(\d{2}-\d{2}-\d{4})\b"), "%d-%m-%Y"),
+    (re.compile(r"\b(\d{2}/\d{2}/\d{4})\b"), "%d/%m/%Y"),
+    (re.compile(r"\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})\b", re.I), "%d %b %Y"),
+]
+_AMOUNT_RE = re.compile(r"(?:\u20b9|Rs\.?|INR)\s*([0-9,]+(?:\.\d+)?)", re.I)
+
+
+def _parse_any_date(raw: str) -> Optional[date]:
+    s = raw.strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d %b %Y", "%d %B %Y"):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _extract_dates(line: str) -> list[date]:
+    found: list[date] = []
+    for pat, _ in _DATE_PATTERNS:
+        for m in pat.findall(line):
+            d = _parse_any_date(m)
+            if d and d not in found:
+                found.append(d)
+    return found
+
+
+def _to_receipt_resp(case_id: int, res) -> VerificationReceiptResponse:
+    return VerificationReceiptResponse(
+        case_id=case_id,
+        claim_id=res.claim_id,
+        verdict=res.verdict,
+        category=res.category,
+        challenge_output_id=res.challenge_output_id,
+        evidence_ids=list(res.evidence_ids),
+        summary=res.summary,
+        created_at=res.created_at,
+    )
+
+
+@router.post("/bulk", response_model=BulkDraftVerifyResponse)
+def verify_bulk_draft(payload: BulkDraftVerifyRequest, db: Session = Depends(get_db)):
+    if not (payload.draft_text and payload.draft_text.strip()) and not (payload.csv_text and payload.csv_text.strip()):
+        raise HTTPException(status_code=400, detail="Provide either draft_text or csv_text.")
+
+    receipts: list[VerificationReceiptResponse] = []
+    notes: list[str] = []
+
+    try:
+        case = _get_or_create_case(db, payload.case_title)
+
+        if payload.csv_text and payload.csv_text.strip():
+            reader = csv.DictReader(io.StringIO(payload.csv_text.strip()))
+            for idx, row in enumerate(reader, start=2):
+                norm = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+                ctype = norm.get("type", "").lower()
+                stmt = norm.get("statement") or f"CSV row {idx}: {norm}"
+                ref_date = _parse_any_date(norm.get("date", ""))
+                sym = norm.get("symbol", "").upper()
+                exch = norm.get("exchange", "").upper() or None
+                val_raw = norm.get("value", "").replace(",", "")
+
+                if ctype == "price" and sym and ref_date and val_raw:
+                    claim = _create_claim(db, case.id, stmt)
+                    res = verify_price_claim(
+                        db, claim, symbol=sym, as_of_date=ref_date,
+                        claimed_close=Decimal(val_raw), exchange=exch,
+                        is_educational=payload.is_educational, as_of_now=payload.as_of_now,
+                    )
+                    receipts.append(_to_receipt_resp(case.id, res))
+                elif ctype == "dividend" and sym and ref_date and val_raw:
+                    claim = _create_claim(db, case.id, stmt)
+                    res = verify_dividend_claim(
+                        db, claim, symbol=sym, ex_date=ref_date,
+                        claimed_amount=Decimal(val_raw), exchange=exch,
+                    )
+                    receipts.append(_to_receipt_resp(case.id, res))
+                elif ctype in ("lag", "education_lag") and ref_date:
+                    claim = _create_claim(db, case.id, stmt)
+                    res = verify_education_lag(
+                        db, claim, reference_date=ref_date,
+                        as_of_now=payload.as_of_now, min_lag_days=payload.min_lag_days,
+                    )
+                    receipts.append(_to_receipt_resp(case.id, res))
+                else:
+                    notes.append(f"Skipped CSV row {idx}: missing required fields (expected type, symbol, date, value).")
+
+        if payload.draft_text and payload.draft_text.strip():
+            known_symbols = {r[0] for r in db.query(Listing.symbol).distinct().all() if r[0]}
+            seen_lag_dates: set[date] = set()
+            lines = [ln.strip() for ln in re.split(r"[\r\n]+|(?<=[.!?])\s+", payload.draft_text) if ln.strip()]
+
+            for line in lines:
+                dates = _extract_dates(line)
+                amounts = [Decimal(a.replace(",", "")) for a in _AMOUNT_RE.findall(line)]
+                tokens = re.findall(r"\b[A-Z][A-Z0-9&-]{1,14}\b", line)
+                symbols = [t for t in dict.fromkeys(tokens) if t in known_symbols]
+                is_div = bool(re.search(r"\bdiv(?:idend)?\b", line, re.I))
+
+                if symbols and dates and amounts:
+                    claim = _create_claim(db, case.id, line)
+                    if is_div:
+                        res = verify_dividend_claim(db, claim, symbol=symbols[0], ex_date=dates[0], claimed_amount=amounts[0])
+                    else:
+                        res = verify_price_claim(
+                            db, claim, symbol=symbols[0], as_of_date=dates[0],
+                            claimed_close=amounts[0], is_educational=payload.is_educational,
+                            as_of_now=payload.as_of_now,
+                        )
+                        seen_lag_dates.add(dates[0])
+                    receipts.append(_to_receipt_resp(case.id, res))
+                elif payload.check_education_lag and dates:
+                    for d in dates:
+                        if d not in seen_lag_dates:
+                            seen_lag_dates.add(d)
+                            claim = _create_claim(db, case.id, line)
+                            res = verify_education_lag(
+                                db, claim, reference_date=d,
+                                as_of_now=payload.as_of_now, min_lag_days=payload.min_lag_days,
+                            )
+                            receipts.append(_to_receipt_resp(case.id, res))
+
+            if not receipts:
+                notes.append("No verifiable claims detected. Include a ticker (e.g. TCS), an amount (e.g. Rs. 4100), and a date (e.g. 2026-12-20).")
+
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return BulkDraftVerifyResponse(
+        case_id=case.id,
+        total_extracted=len(receipts),
+        receipts=receipts,
+        notes=notes,
     )

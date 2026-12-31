@@ -6,3 +6,5 @@ capitalos.db
 test.db
 .pytest_cache/
 *.db.bak
+
+data/bhavcopy_cache/
