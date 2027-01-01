@@ -618,9 +618,9 @@
     document.getElementById('load-sample-btn').addEventListener('click', () => {
       document.getElementById('case_title').value = 'Sample Compliance Check (' + fmtDate(0) + ')';
       document.getElementById('b_text').value =
-        'On 2026-12-30, IOC declared a dividend of Rs. 3.\n' +
-        'Educational chart referencing price data from ' + fmtDate(10) + '.\n' +
-        'Old educational example from ' + fmtDate(45) + '.';
+        'On 2026-11-12, ONGC declared a dividend of Rs. 8.\n' +
+        'Review HDFCBANK close at Rs. 846.2 on 2026-11-25.\n' +
+        'Educational chart referencing price data from ' + fmtDate(10) + '.';
     });
 
     let lastSubmissionKey = '';
@@ -646,7 +646,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
         lastSubmissionKey = key;
-        const info = describeVerdict(data.verdict);
+        const info = { ...describeVerdict(data.verdict) };
+        if (info.tone === 'green' && /30-day|educational lag/i.test(String(data.summary || data.message || ''))) info.title = 'Passes 30-Day Rule';
         box.innerHTML = '<strong>Result:</strong> ' + esc(info.badge) + ' &mdash; added to Report #' + esc(data.case_id) + '.';
         if (data.case_id) {
           document.getElementById('case_id_input').value = data.case_id;
@@ -802,7 +803,8 @@
         }
 
         listEl.innerHTML = items.map((r) => {
-          const info = describeVerdict(r.verdict);
+          const info = { ...describeVerdict(r.verdict) };
+        if (info.tone === 'green' && /30-day|educational lag/i.test(String(r.summary || ''))) info.title = 'Passes 30-Day Rule';
           const detail = String(r.summary || r.statement || 'Check recorded.')
             .replace(/no eod_close fact on or before/gi, 'No closing price found on or before')
             .replace(/eod_close/gi, 'closing price')

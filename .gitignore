@@ -10,3 +10,5 @@ test.db
 data/bhavcopy_cache/
 
 logs/
+
+data/
